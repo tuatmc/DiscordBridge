@@ -2,6 +2,7 @@ package dev.sugawa.discordbridge.notification;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -81,6 +82,17 @@ class NotificationRendererTest {
                 "// comment\n{\"content\":\"a\"}");
         for (String json : invalid) {
             assertTrue(render(json, Map.of()).isEmpty(), () -> "accepted: " + json);
+        }
+    }
+
+    @Test
+    void reasonIsOneLineWithoutGsonAdvice() {
+        for (String json : List.of("{'a':1}", "{\"a\":\"b\"} x", "{\"a\":\"b\",}", "{\"a\":")) {
+            String reason = assertThrows(
+                            NotificationJson.InvalidJsonException.class, () -> NotificationJson.parseObject(json))
+                    .getMessage();
+            assertTrue(reason.matches(".* at line \\d+ column \\d+ path .*"), reason);
+            assertFalse(reason.contains("JsonReader") || reason.contains("http") || reason.contains("\n"), reason);
         }
     }
 

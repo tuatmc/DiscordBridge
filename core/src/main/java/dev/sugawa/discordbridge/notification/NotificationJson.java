@@ -9,11 +9,13 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.regex.Pattern;
 
 /** 通知のjsonの厳密な読み込みと, メンションの禁止. */
 final class NotificationJson {
     private static final Gson GSON = new Gson();
     private static final int MAX_REASON_LENGTH = 300;
+    private static final Pattern LENIENT_HINT = Pattern.compile("Use JsonReader\\.\\S+ to accept malformed JSON");
 
     private NotificationJson() {}
 
@@ -57,8 +59,8 @@ final class NotificationJson {
     }
 
     private static String readableReason(Exception e) {
-        String reason = String.valueOf(e.getMessage())
-                .replace("Use JsonReader.setLenient(true) to accept malformed JSON", "Malformed JSON");
+        String firstLine = String.valueOf(e.getMessage()).lines().findFirst().orElse("");
+        String reason = LENIENT_HINT.matcher(firstLine).replaceAll("Malformed JSON");
         return reason.length() <= MAX_REASON_LENGTH ? reason : reason.substring(0, MAX_REASON_LENGTH) + "...";
     }
 
