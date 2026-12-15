@@ -11,15 +11,29 @@ final class NumberedBackup {
 
     private NumberedBackup() {}
 
-    /** 古いものの番号をずらし, 1番にコピーする. */
+    /** 古いものの番号をずらし, 1番にコピーする. 1番が同じ内容なら何もしない. */
     static Path create(Path file) throws IOException {
-        for (int number = MAX_BACKUPS - 1; number >= 1; number--) {
-            Path backup = numbered(file, number);
-            if (Files.exists(backup)) {
-                Files.move(backup, numbered(file, number + 1), StandardCopyOption.REPLACE_EXISTING);
-            }
+        Path newest = numbered(file, 1);
+        if (Files.exists(newest) && Files.mismatch(file, newest) == -1) {
+            return newest;
         }
-        return Files.copy(file, numbered(file, 1));
+        freeNumber(file, 1);
+        return Files.copy(file, newest);
+    }
+
+    /** 空いている番号までのバックアップだけをずらす. */
+    private static void freeNumber(Path file, int number) throws IOException {
+        Path backup = numbered(file, number);
+        if (number < MAX_BACKUPS && Files.exists(backup)) {
+            freeNumber(file, number + 1);
+            Files.move(backup, numbered(file, number + 1), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** 最も新しいバックアップの場所の説明. 無ければ空文字. */
+    static String describeNewest(Path file) {
+        Path newest = numbered(file, 1);
+        return Files.exists(newest) ? ". The newest backup is " + newest : "";
     }
 
     private static Path numbered(Path file, int number) {
