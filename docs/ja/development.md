@@ -121,11 +121,10 @@ mise run test
 ### 多言語
 
 - 専用サーバーのjarには英語の言語ファイルしかないので,死亡メッセージや進捗名の翻訳はDiscordBridgeが持つ
-- バニラの翻訳は,各バージョンのバニラのアセット(`例: ja_jp.json`)を`core/src/minecraft-<バージョン>`にコピーする
-  - `en_us.json`はサーバーのjarにあるのでコピーしない
-  - language の言語ファイルを初回起動時にMojangの配布元から取得して保存する
-    - 取得できなければ en_us を使う
-    - キャッシュをし, 起動時にキャッシュがあればそれを使う
+- バニラの翻訳は,各バージョンのバニラのアセットの `language` の言語ファイルを初回起動時にMojangの配布元から取得して保存する
+  - 取得できなければ en_us を使う
+  - キャッシュをし, 起動時にキャッシュがあればそれを使う
+  - `en_us.json`はサーバーのjarにあるので取得しない
 - Modのアイテムなどの翻訳は,それぞれのModのjarにある`assets/<modid>/lang/`から読み込む
   - jarの読み込みはランタイムに触れるので各ランタイムに置き,読み込んだ翻訳をcoreに渡す
 - 翻訳が見つからないキーはen_usで表示する
@@ -214,7 +213,7 @@ private static boolean isAlnum(char c) {
 ```toml
 [minecraft]
 language = "en-US" # Discordに通知するメッセージの言語
-op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop権限のレベル (0 全員, 1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
+op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop権限のレベル (1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
 
   [minecraft.player_join]
   # サーバーに参加したときの通知
@@ -298,7 +297,7 @@ op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop
     json = '''
     {
       "embeds": [{
-        "title": "サーバーが起動しました！ :white_check_mark:"
+        "title": "サーバーが起動しました！ :white_check_mark:",
         "color": 3270169
       }]
     }
@@ -310,7 +309,7 @@ op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop
     json = '''
     {
       "embeds": [{
-        "title": "サーバーが停止しました！ :x:"
+        "title": "サーバーが停止しました！ :x:",
         "color": 15476519
       }]
     }
@@ -322,10 +321,7 @@ op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop
     json = '''
     {
       "embeds": [{
-        "author": {
-          "name": "DiscordBridgeの設定を再読み込みしました！",
-          "icon_url": "${avatarUrl}"
-        },
+        "title": "DiscordBridgeの設定を再読み込みしました！ :repeat:",
         "color": 0
       }]
     }
@@ -344,8 +340,8 @@ ignore_bot = true # DiscordのBotのメッセージを無視するか
 
 ## command
 
-- `help` 以外はconfigの値を変更してconfigファイルにも反映する
-- `help` 以外はbotreloadの通知を送る
+- `help` と `get` 系以外はconfigの値を変更してconfigファイルにも反映する
+- `help` と `get` 系以外はbotreloadの通知を送る
 - `reload` は手動でconfigファイルを編集したときに使う
 
 ### 一覧
