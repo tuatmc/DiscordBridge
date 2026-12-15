@@ -169,6 +169,8 @@ mise run test
 - `allowed_mentions`の`parse`を空にし,Minecraftのチャットからメンションさせない
 - アイコンはhttps://api.mcheads.org/で取得
 - 通知する進捗は announce_to_chat が有効なものだけにする
+- サーバーに参加していない偽のプレイヤー (FakePlayer) の死亡と進捗は通知しない
+  - 参加中の持ち主と同じUUIDの偽のプレイヤーが進捗を進めたときは,持ち主の達成として通知する
 
 #### 受信
 
