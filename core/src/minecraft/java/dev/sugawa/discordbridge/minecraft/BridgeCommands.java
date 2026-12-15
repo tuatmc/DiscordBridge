@@ -3,12 +3,14 @@ package dev.sugawa.discordbridge.minecraft;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.tree.CommandNode;
 import dev.sugawa.discordbridge.command.CommandResult;
 import dev.sugawa.discordbridge.command.CommandService;
 import dev.sugawa.discordbridge.minecraft.version.PermissionLevels;
@@ -33,7 +35,20 @@ public final class BridgeCommands {
 
     /** コマンドを登録する. */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandService commands) {
-        dispatcher.register(new BridgeCommands(commands).root());
+        BridgeCommands bridgeCommands = new BridgeCommands(commands);
+        bridgeCommands.showUsageForUnexpectedInput(dispatcher.register(bridgeCommands.root()));
+    }
+
+    private void showUsageForUnexpectedInput(CommandNode<CommandSourceStack> root) {
+        UnexpectedInput unexpectedInput = new UnexpectedInput(consoleOnly::allows);
+        root.getChildren()
+                .forEach(
+                        branch -> unexpectedInput.catchUnder(branch, showUsage(() -> commands.help(branch.getName()))));
+        unexpectedInput.catchDirectlyUnder(root, showUsage(commands::help));
+    }
+
+    private Command<CommandSourceStack> showUsage(Supplier<CommandResult> usage) {
+        return normal.run(context -> new CommandResult(false, usage.get().lines()));
     }
 
     private boolean isPermitted(CommandSourceStack source) {
@@ -75,15 +90,7 @@ public final class BridgeCommands {
                 .then(literal("set")
                         .then(text("token")
                                 .executes(consoleOnly.run(context -> commands.setBotToken(read(context, "token"))))))
-                .then(literal("remove").executes(consoleOnly.run(context -> commands.removeBotToken())))
-                .then(forgottenSet());
-    }
-
-    /** setを忘れてトークンを書くと, Minecraftが構文エラーとしてトークンをログに出すので, 代わりに受ける. */
-    private RequiredArgumentBuilder<CommandSourceStack, String> forgottenSet() {
-        return text("set or remove")
-                .executes(consoleOnly.run(context ->
-                        new CommandResult(false, commands.help("bottoken").lines())));
+                .then(literal("remove").executes(consoleOnly.run(context -> commands.removeBotToken())));
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> channel() {

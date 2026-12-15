@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestion;
 import dev.sugawa.discordbridge.command.CommandResult;
 import dev.sugawa.discordbridge.command.CommandService;
 import java.lang.reflect.Proxy;
@@ -21,6 +22,8 @@ import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BridgeCommandsTest {
     private static final String TOKEN = "secret-token";
@@ -68,10 +71,35 @@ class BridgeCommandsTest {
         assertFalse(shown.getFirst().contains(TOKEN));
     }
 
-    @Test
-    void acceptsTheTokenWithoutSetInsteadOfASyntaxErrorThatShowsIt() throws CommandSyntaxException {
-        assertEquals(0, execute("discordbridge bottoken " + TOKEN, console()));
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "bottoken TOKEN",
+                "bottoken remove TOKEN",
+                "bot_token set TOKEN",
+                "set bottoken TOKEN",
+                "channel TOKEN",
+                "channel get TOKEN",
+                "reload TOKEN",
+                "message chat TOKEN",
+                "message chat enable TOKEN"
+            })
+    void showsOnlyTheUsageForUnexpectedInput(String input) throws CommandSyntaxException {
+        assertEquals(0, execute("discordbridge " + input.replace("TOKEN", TOKEN), console()));
         assertEquals(List.of("help"), calls);
+        assertEquals(List.of("done"), shown);
+    }
+
+    @Test
+    void stillSuggestsTheExpectedArguments() {
+        assertEquals(List.of("disable", "enable"), suggestions("discordbridge message chat "));
+        assertEquals(List.of("set"), suggestions("discordbridge bottoken s"));
+    }
+
+    private List<String> suggestions(String input) {
+        return dispatcher.getCompletionSuggestions(dispatcher.parse(input, console())).join().getList().stream()
+                .map(Suggestion::getText)
+                .toList();
     }
 
     private int execute(String command, CommandSourceStack source) throws CommandSyntaxException {
