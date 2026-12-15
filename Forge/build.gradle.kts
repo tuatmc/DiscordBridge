@@ -46,6 +46,12 @@ subprojects {
         "implementation"(minecraft.dependency("net.minecraftforge:forge:${pinnedVersions["forge"]}"))
     }
 
+    // 開発環境のFMLはModが1つのディレクトリに揃っていないと読み込めない
+    val processResources = tasks.named<ProcessResources>("processResources") {
+        from(tasks.named<JavaCompile>("compileJava").flatMap { it.destinationDirectory })
+    }
+    (main.get().output.classesDirs as ConfigurableFileCollection).setFrom(processResources)
+
     tasks.named<Jar>("jar") {
         manifest.attributes("MixinConfigs" to mixinConfig)
     }
