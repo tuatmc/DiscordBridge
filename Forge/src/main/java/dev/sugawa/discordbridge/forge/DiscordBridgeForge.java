@@ -1,20 +1,21 @@
 package dev.sugawa.discordbridge.forge;
 
+import dev.sugawa.discordbridge.forge.config.ForgeConfigProvider;
+import dev.sugawa.discordbridge.forge.version.ForgeEvents;
+import dev.sugawa.discordbridge.minecraft.MinecraftBridge;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLEnvironment;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.minecraftforge.fml.loading.FMLPaths;
 
 /** Forge版のエントリーポイント. */
 @Mod("discordbridge")
 public final class DiscordBridgeForge {
-    private static final Logger LOGGER = LoggerFactory.getLogger("DiscordBridge");
-
     /** 専用サーバーでだけ動かす. */
     public DiscordBridgeForge() {
         if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
-            LOGGER.info("DiscordBridge loaded");
+            ForgeConfigProvider config = new ForgeConfigProvider(FMLPaths.CONFIGDIR.get());
+            ForgeEvents.register(new MinecraftBridge(config, new ForgeModTranslations()));
         }
     }
 }
