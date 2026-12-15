@@ -16,8 +16,7 @@ record DiscordReply(int status, String description, Duration retryAfter) {
     /** 受け取った応答. */
     static DiscordReply of(HttpResponse<String> response) {
         int status = response.statusCode();
-        String description = "HTTP " + status + " " + singleLine(response.body());
-        return new DiscordReply(status, description, findRetryAfter(response));
+        return new DiscordReply(status, describe(status, response.body()), findRetryAfter(response));
     }
 
     /** 応答を得られなかった. */
@@ -67,6 +66,11 @@ record DiscordReply(int status, String description, Duration retryAfter) {
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
+    }
+
+    private static String describe(int status, String body) {
+        String text = singleLine(body);
+        return text.isEmpty() ? "HTTP " + status : "HTTP " + status + " " + text;
     }
 
     private static String singleLine(String body) {
