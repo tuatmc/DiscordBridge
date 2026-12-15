@@ -119,7 +119,7 @@ final class GatewaySession implements GatewayConnection.Handler {
         readyAt = null;
         connection = new GatewayConnection(thread, this);
         timer = thread.schedule(() -> reconnect("timed out"), timings.openTimeout());
-        connection.open(http, chooseUrl());
+        connection.open(http, chooseUrl(), timings.openTimeout());
     }
 
     private CompletableFuture<URI> chooseUrl() {
@@ -180,7 +180,8 @@ final class GatewaySession implements GatewayConnection.Handler {
             avoidFailedUrl();
         }
         Duration delay = backoff.next(connectedFor());
-        LOGGER.warn("Disconnected from Discord ({}). Reconnecting in {} s", reason, delay.toSeconds());
+        String event = greeted ? "Disconnected from Discord" : "Cannot connect to Discord";
+        LOGGER.warn("{} ({}). Reconnecting in {} s", event, reason, delay.toSeconds());
         timer = thread.schedule(this::open, delay);
     }
 

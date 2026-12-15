@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /** Gatewayの接続先. 一度得たら, つながらなくなるまで使い回す. */
 final class GatewayAddress {
@@ -15,6 +16,7 @@ final class GatewayAddress {
 
     private final HttpClient http;
     private final HttpRequest request;
+    private final Duration timeout;
     private volatile URI known;
 
     /** apiBaseはDiscordのAPIのURL. */
@@ -22,21 +24,27 @@ final class GatewayAddress {
         this.http = http;
         this.request = HttpRequest.newBuilder(URI.create(apiBase + "/gateway"))
                 .header("User-Agent", USER_AGENT)
-                .timeout(timeout)
                 .build();
+        this.timeout = timeout;
     }
 
     /** 接続先のURL. 知らなければDiscordから得る. */
     CompletableFuture<URI> find() {
         URI url = known;
-        return url != null
-                ? CompletableFuture.completedFuture(url)
-                : http.sendAsync(request, BodyHandlers.ofString()).thenApply(this::remember);
+        return url != null ? CompletableFuture.completedFuture(url) : request().thenApply(this::remember);
     }
 
     /** 次は得直す. */
     void forget() {
         known = null;
+    }
+
+    /** HttpRequestのtimeoutは本文が止まると効かないので, 全体を区切って通信を打ち切る. */
+    private CompletableFuture<HttpResponse<String>> request() {
+        CompletableFuture<HttpResponse<String>> exchange = http.sendAsync(request, BodyHandlers.ofString());
+        return exchange.copy()
+                .orTimeout(timeout.toMillis(), TimeUnit.MILLISECONDS)
+                .whenComplete((response, error) -> exchange.cancel(true));
     }
 
     private URI remember(HttpResponse<String> response) {
