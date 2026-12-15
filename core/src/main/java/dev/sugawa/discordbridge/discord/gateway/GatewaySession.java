@@ -16,6 +16,7 @@ final class GatewaySession implements GatewayConnection.Handler {
     private static final Logger LOGGER = LoggerFactory.getLogger(GatewaySession.class);
     private static final int NORMAL_CLOSE = 1000;
     private static final int RESUMABLE_CLOSE = 4000;
+    private static final String CONNECTION_LOST = "connection lost";
     /** 未認証, 番号の誤り, 時間切れ. どれも新しいセッションが要る. */
     private static final Set<Integer> SESSION_LOST_CODES = Set.of(4003, 4007, 4009);
 
@@ -108,7 +109,16 @@ final class GatewaySession implements GatewayConnection.Handler {
         if (SESSION_LOST_CODES.contains(code)) {
             state.forget();
         }
-        reconnect(code == GatewayConnection.NO_CLOSE_CODE ? reason : "code " + code + " " + reason);
+        reconnect(describeLoss(code, reason));
+    }
+
+    /** 切断のログに書く理由. 理由が無ければ切断コードだけにする. */
+    static String describeLoss(int code, String reason) {
+        boolean hasReason = !reason.isBlank();
+        if (code == GatewayConnection.NO_CLOSE_CODE) {
+            return hasReason ? reason : CONNECTION_LOST;
+        }
+        return hasReason ? "code " + code + " " + reason : "code " + code;
     }
 
     private void open() {
