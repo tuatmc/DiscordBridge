@@ -59,6 +59,10 @@ final class FakeAssetServer implements AutoCloseable {
         files.put(objectPath(json), bytes(json.substring(1)));
     }
 
+    void restore(String json) {
+        files.put(objectPath(json), bytes(json));
+    }
+
     Gate hold(String json) {
         Gate gate = new Gate(new CountDownLatch(1), new CountDownLatch(1));
         gates.put(objectPath(json), gate);

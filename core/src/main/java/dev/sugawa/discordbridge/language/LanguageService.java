@@ -30,6 +30,7 @@ public final class LanguageService {
     private VanillaLanguages vanilla;
     private Map<String, String> vanillaEnglish = Map.of();
     private long latestRequest;
+    private Optional<String> activeCode = Optional.empty();
     private volatile Translations current = new Translations(Map.of(), Map.of());
 
     /** Mojangの配布元から取得する. */
@@ -53,7 +54,7 @@ public final class LanguageService {
         change(language);
     }
 
-    /** 言語を変える. startの後に呼ぶ. 読み終わるまでは英語になる. */
+    /** 言語を変える. startの後に呼ぶ. 読み終わるまでは英語になる. 同じ言語なら, 取得に失敗していたときだけ読み直す. */
     public void change(String language) {
         Optional<String> code = toCode(language);
         if (code.isEmpty()) {
@@ -82,6 +83,10 @@ public final class LanguageService {
     }
 
     private synchronized void startLoading(String code) {
+        if (activeCode.equals(Optional.of(code))) {
+            return;
+        }
+        activeCode = Optional.of(code);
         long request = ++latestRequest;
         current = new Translations(Map.of(), current.english());
         Thread thread = new Thread(() -> load(request, code), "DiscordBridge-Language");
@@ -93,7 +98,13 @@ public final class LanguageService {
         Map<String, String> english = withMods(vanillaEnglish, ENGLISH);
         boolean latest = publish(request, new Translations(Map.of(), english));
         if (latest && !code.equals(ENGLISH)) {
-            publish(request, new Translations(loadSelected(code), english));
+            publish(request, new Translations(loadSelected(request, code), english));
+        }
+    }
+
+    private synchronized void allowRetry(long request) {
+        if (request == latestRequest) {
+            activeCode = Optional.empty();
         }
     }
 
@@ -105,7 +116,7 @@ public final class LanguageService {
         return true;
     }
 
-    private Map<String, String> loadSelected(String code) {
+    private Map<String, String> loadSelected(long request, String code) {
         try {
             Optional<Map<String, String>> translations = vanilla.load(code);
             if (translations.isPresent()) {
@@ -113,7 +124,12 @@ public final class LanguageService {
             }
             LOGGER.warn("Minecraft does not have the language {}. Using {}", code, ENGLISH);
         } catch (IOException | RuntimeException e) {
-            LOGGER.warn("Could not download the language {}. Using {}", code, ENGLISH, e);
+            LOGGER.warn(
+                    "Could not download the language {}. Using {}. Run \"discordbridge reload\" to try again",
+                    code,
+                    ENGLISH,
+                    e);
+            allowRetry(request);
         }
         return Map.of();
     }
