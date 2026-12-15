@@ -8,6 +8,7 @@ import dev.sugawa.discordbridge.discord.rest.FakeDiscord.Reply;
 import dev.sugawa.discordbridge.discord.rest.FakeDiscord.Request;
 import java.io.IOException;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -160,6 +161,16 @@ class MessageSenderTest {
         sender.stopWith(message("last"));
         enqueue("1");
         assertTrue(discord.staysQuiet());
+    }
+
+    @Test
+    void describesReplyWithoutTrailingSpace() throws Exception {
+        open(new Reply(502, null, "", 0), new Reply(502, null, " \n", 0), new Reply(403, null, "{\"code\":1}", 0));
+        DiscordClient client = new DiscordClient(HTTP, Duration.ofSeconds(1));
+        HttpRequest request = new MessageRequests(discord.apiBase()).create(message("1"));
+        assertEquals("HTTP 502", client.send(request).description());
+        assertEquals("HTTP 502", client.send(request).description());
+        assertEquals("HTTP 403 {\"code\":1}", client.send(request).description());
     }
 
     private void stopWithLast() throws InterruptedException {
