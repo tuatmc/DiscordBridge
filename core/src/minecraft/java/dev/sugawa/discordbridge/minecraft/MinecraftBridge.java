@@ -95,9 +95,9 @@ public final class MinecraftBridge {
         });
     }
 
-    /** 同じUUIDで参加しているプレイヤー. いなければ null. */
+    /** 同じUUIDで参加しているか, 参加の途中のプレイヤー. いなければ null. */
     private static ServerPlayer findOnline(ServerPlayer player) {
-        return player.level().getServer().getPlayerList().getPlayer(player.getUUID());
+        return OnlinePlayers.find(player.level().getServer(), player.getUUID());
     }
 
     private static Component deathMessage(ServerPlayer player) {
