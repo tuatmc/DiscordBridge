@@ -39,6 +39,7 @@ mise run test
 | --- | --- |
 | `core/src/main` | DiscordBridgeのコードでMinecraftを参照しない |
 | `core/src/minecraft` | Minecraftを参照して,ランタイムに触れないコードとリソース. |
+| `core/src/minecraft-<バージョン>` | 上のうち,Minecraftのバージョンで違うコードとリソース.どのバージョンにも同じクラス名で置く |
 | `<ランタイム>/src` | バージョンで変わらない,ランタイムに触れるコードとリソース. |
 | `<ランタイム>/<バージョン>/src` | バージョンで違う,ランタイムに触れるコード |
 
@@ -117,6 +118,17 @@ mise run test
   - サーバは,理由と対処を表示してDiscordBridgeを始めない.Minecraftは動き続ける
   - クライアントは,エラーをログに出してデフォルトの値を使う
 
+### 多言語
+
+- 専用サーバーのjarには英語の言語ファイルしかないので,死亡メッセージや進捗名の翻訳はDiscordBridgeが持つ
+- バニラの翻訳は,各バージョンのバニラのアセット(`例: ja_jp.json`)を`core/src/minecraft-<バージョン>`にコピーする
+  - `en_us.json`はサーバーのjarにあるのでコピーしない
+  - 他の言語は全てコピー
+- Modのアイテムなどの翻訳は,それぞれのModのjarにある`assets/<modid>/lang/`から読み込む
+  - jarの読み込みはランタイムに触れるので各ランタイムに置き,読み込んだ翻訳をcoreに渡す
+- 翻訳が見つからないキーはen_usで表示する
+- Minecraftの言語は差し替えず,Discordに送る文字列だけをこの翻訳で組み立てる
+
 ### その他
 
 - Player名は DisplayName で取得する
@@ -125,14 +137,29 @@ mise run test
   - https://docs.discord.com/developers/reference
 - スレッド処理でメインスレッドを止めないようにする
 - 自分が送ったメッセージは無視する
+- Discordに送るときは`allowed_mentions`の`parse`を空にし,Minecraftのチャットからメンションさせない
 - アイコンはhttps://api.mcheads.org/で取得
 - 文字列置換例
+  - Discordに送る`json`には`expandJson`,Minecraftに送る`format`には`expand`を使う
 ```java
 /**
  * s 中の ${T} を mp.get(T) に置き換えた文字列を返す.
  * mp に無い名前や, 形式が ${英数字} でない部分はそのまま残す.
+ * 置き換えた値の中にある ${T} は置き換えない.
  */
-static String expand(String s, HashMap<String, String> mp) {
+static String expand(String s, Map<String, String> mp) {
+    return expand(s, mp, v -> v);
+}
+
+/**
+ * expand と同じだが, 値をJSONの文字列としてエスケープしてから置き換える.
+ * ${T} はJSONの文字列 ("...") の中に書く.
+ */
+static String expandJson(String s, Map<String, String> mp) {
+    return expand(s, mp, v -> escapeJson(v));
+}
+
+private static String expand(String s, Map<String, String> mp, UnaryOperator<String> escape) {
     StringBuilder out = new StringBuilder(s.length());
     int L = s.length(), i = 0;
     while (i < L) {
@@ -143,7 +170,7 @@ static String expand(String s, HashMap<String, String> mp) {
             if (j < L && s.charAt(j) == '}') {
                 String v = mp.get(s.substring(i + 2, j));
                 if (v != null) {
-                    out.append(v);
+                    out.append(escape.apply(v));
                     i = j + 1;
                     continue;
                 }
@@ -158,7 +185,22 @@ static String expand(String s, HashMap<String, String> mp) {
     return out.toString();
 }
 
-static boolean isAlnum(char c) {
+private static String escapeJson(String v) {
+    StringBuilder out = new StringBuilder(v.length());
+    for (int i = 0; i < v.length(); i++) {
+        char c = v.charAt(i);
+        if (c == '"' || c == '\\') {
+            out.append('\\').append(c);
+        } else if (c < 0x20) {
+            out.append(String.format("\\u%04x", (int) c));
+        } else {
+            out.append(c);
+        }
+    }
+    return out.toString();
+}
+
+private static boolean isAlnum(char c) {
     return ('0' <= c && c <= '9') || ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z');
 }
 ```
