@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import dev.sugawa.discordbridge.discord.UserAgent;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
@@ -12,7 +13,6 @@ import java.util.regex.Pattern;
 
 /** メッセージを Create Message のリクエストにする. */
 final class MessageRequests {
-    private static final String USER_AGENT = "DiscordBot (https://github.com/tuatmc/DiscordBridge, 0.1.0)";
     private static final Pattern TOKEN = Pattern.compile("[!-~]+");
     private static final Pattern CHANNEL_ID = Pattern.compile("[0-9]{1,20}");
     private static final int NONCE_LENGTH = 25;
@@ -36,7 +36,7 @@ final class MessageRequests {
         return HttpRequest.newBuilder(URI.create(apiBase + "/channels/" + target.channelId() + "/messages"))
                 .header("Authorization", "Bot " + target.botToken())
                 .header("Content-Type", "application/json")
-                .header("User-Agent", USER_AGENT)
+                .header("User-Agent", UserAgent.VALUE)
                 .POST(BodyPublishers.ofString(addNonce(message.json())))
                 .build();
     }

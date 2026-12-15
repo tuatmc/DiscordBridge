@@ -1,6 +1,7 @@
 package dev.sugawa.discordbridge.discord.gateway;
 
 import com.google.gson.JsonParser;
+import dev.sugawa.discordbridge.discord.UserAgent;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -12,8 +13,6 @@ import java.util.concurrent.TimeUnit;
 
 /** Gatewayの接続先. 一度得たら, つながらなくなるまで使い回す. */
 final class GatewayAddress {
-    private static final String USER_AGENT = "DiscordBot (java.net.http, 10)";
-
     private final HttpClient http;
     private final HttpRequest request;
     private final Duration timeout;
@@ -23,7 +22,7 @@ final class GatewayAddress {
     GatewayAddress(HttpClient http, URI apiBase, Duration timeout) {
         this.http = http;
         this.request = HttpRequest.newBuilder(URI.create(apiBase + "/gateway"))
-                .header("User-Agent", USER_AGENT)
+                .header("User-Agent", UserAgent.VALUE)
                 .build();
         this.timeout = timeout;
     }
