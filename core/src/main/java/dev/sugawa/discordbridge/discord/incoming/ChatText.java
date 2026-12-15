@@ -6,7 +6,7 @@ final class ChatText {
 
     private ChatText() {}
 
-    /** 改行と制御文字を空白か削除にし, 装飾の § を取り除く. 対にならないサロゲートは U+FFFD にする. */
+    /** 改行と制御文字を空白か削除にし, 装飾の § と双方向の制御文字を取り除く. 対にならないサロゲートは U+FFFD にする. */
     static String clean(String text) {
         StringBuilder cleaned = new StringBuilder(text.length());
         int index = 0;
@@ -30,7 +30,7 @@ final class ChatText {
     }
 
     private static void appendCleaned(StringBuilder cleaned, int codePoint) {
-        if (codePoint == '§') {
+        if (codePoint == '§' || isBidirectionalControl(codePoint)) {
             return;
         }
         if (isLineBreak(codePoint) || codePoint == '\t') {
@@ -40,6 +40,14 @@ final class ChatText {
         } else if (!Character.isISOControl(codePoint)) {
             cleaned.appendCodePoint(codePoint);
         }
+    }
+
+    private static boolean isBidirectionalControl(int codePoint) {
+        return (codePoint >= 0x202A && codePoint <= 0x202E)
+                || (codePoint >= 0x2066 && codePoint <= 0x2069)
+                || codePoint == 0x200E
+                || codePoint == 0x200F
+                || codePoint == 0x061C;
     }
 
     private static boolean isLineBreak(int codePoint) {

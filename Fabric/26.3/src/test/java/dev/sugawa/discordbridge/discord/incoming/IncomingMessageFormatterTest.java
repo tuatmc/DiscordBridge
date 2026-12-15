@@ -77,11 +77,11 @@ class IncomingMessageFormatterTest {
 
     @Test
     void replacesMarkupWithNames() {
-        String content = "<@2> <@!2> <#20> <@&30> <:smile:5> <a:wave:6> </roll dice:7> <@9> <#99>";
+        String content = "<@2> <@!2> <#20> <@&30> <:smile:5> <a:wave:6> </roll dice:7> </คำสั่ง:8> <@9> <#99>";
         String mentions = ",\"mentions\":[{\"id\":\"2\",\"username\":\"bob\",\"member\":{\"nick\":\"Bobby\"}}]";
         String json = message(content).replace("\"type\"", "\"x\":0" + mentions + ",\"type\"");
         assertEquals(
-                "<alice> @Bobby @Bobby #general @Admin :smile: :wave: /roll dice <@9> <#99>",
+                "<alice> @Bobby @Bobby #general @Admin :smile: :wave: /roll dice /คำสั่ง <@9> <#99>",
                 text(json, config(true, true)));
     }
 
@@ -90,7 +90,7 @@ class IncomingMessageFormatterTest {
         String content = "<t:1618953630> <t:1618953630:t> <t:1618953630:D> <t:99999999999999:R>"
                 + " https://discord.com/channels/10/20/30 https://discord.com/channels/11/21 https://discord.com/channels/11/22";
         assertEquals(
-                "<alice> 2021-04-20 21:20 UTC 21:20 UTC 2021-04-20 <t:99999999999999:R>"
+                "<alice> 2021-04-20 21:20 UTC 2021-04-20 21:20 UTC 2021-04-20 21:20 UTC <t:99999999999999:R>"
                         + " Guild > #general 11 > #random https://discord.com/channels/11/22",
                 text(message(content), config(true, true)));
     }
@@ -103,6 +103,12 @@ class IncomingMessageFormatterTest {
         assertEquals("<alice> @<@3>${message} c a${displayName} x", text(json, config(true, true)));
         String name = message("hi").replace("alice", "${message}§\\n<@2>");
         assertEquals("<${message} <@2>> hi", text(name, config(true, true)));
+    }
+
+    @Test
+    void removesBidirectionalControlsButKeepsJoiner() {
+        String content = "a\u202Eb\u2066c\u200Ed\u061Ce\u200Df";
+        assertEquals("<alice> abcde\u200Df", text(message(content), config(true, true)));
     }
 
     @Test
