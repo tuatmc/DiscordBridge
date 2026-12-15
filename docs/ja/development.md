@@ -139,7 +139,7 @@ mise run test
 - `language`の値は,ファイル名に合わせて変換する (例: `ja-JP`は`ja_jp`)
 - DiscordBridgeの通知の文は,`config`を直接書き換える
 - 死亡の通知は,Minecraftの死亡メッセージ (`${deathMessage}`) をそのまま使う
-- サーバのコンソールに出すエラーメッセージの言語は動かすサーバの言語に合わせる.サーバの言語がわからないときは英語で出す
+- サーバコンソールに出すエラーメッセージの言語はとりあえず英語
 
 ### Discord
 
@@ -163,6 +163,8 @@ mise run test
 - 429を受けたら,`Retry-After`の時間だけ待って送り直す
 - 送信待ちは100件までにし,あふれたら古いものから捨ててログに出す
 - サーバーが停止するときは,停止の通知を即座に送る
+  - 送信が遅かったらサーバ停止メッセージを送るのを諦める
+  - サーバは回線がいいネットワークを使うべき
 - `allowed_mentions`の`parse`を空にし,Minecraftのチャットからメンションさせない
 - アイコンはhttps://api.mcheads.org/で取得
 - 通知する進捗は announce_to_chat が有効なものだけにする
@@ -172,7 +174,7 @@ mise run test
 - `channel_id`のチャンネルのメッセージだけをMinecraftに送る
 - 自分が送ったメッセージは,`ignore_bot`に関わらず無視する
 - Discordのサーバ名,チャンネル名,ユーザ名がメッセージに含まれていればIDを送らず表示名にフォーマットする
-- 添付ファイルは`[ファイル名]`の形でファイル名だけをMinecraftのチャットに送り,URLをファイル名の部分に埋め込む
+- 添付ファイルはメッセージ分の後に`[ファイル名]`の形でファイル名だけをMinecraftのチャットに送り,URLをファイル名の部分に埋め込む
 - 改行は空白に置き換え,256文字を超えた分は`…`で省略する
 - `§`は装飾として解釈されるので取り除く
 
@@ -251,10 +253,12 @@ private static boolean isAlnum(char c) {
 
 - デフォルトは英語のconfig
 - リポジトリで一部言語の例を示す
+   - `docs/config/ja_jp.toml`
+- embeds が嫌なら json を書き換えれば,Discordの通知の文を自由に変えられる
 
 ```toml
 [minecraft]
-language = "en-US" # Discordに通知するメッセージの言語 (例: `en-US`, `ja-JP`)
+language = "ja-JP" # Discordに通知するメッセージの言語 (例: `en-US`, `ja-JP`)
 op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop権限のレベル (1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
 
   [minecraft.player_join]
@@ -389,12 +393,13 @@ ignore_bot = true # DiscordのBotのメッセージを無視するか
   - 実行元にエンティティがなく,権限レベルが4のときだけ許可する
   - トークンは,コマンドの結果にもログにも出さない
 - `reload` は手動でconfigファイルを編集したときに使う
+- `help` で表示される言語はとりあえず英語
 
 ### 一覧
 
 - `discordbridge help` DiscordBridgeのコマンド一覧を表示する
 - `discordbridge help <command>` DiscordBridgeのコマンドの使い方を表示する
-- `discordbridge language <language>` Discordに通知するメッセージの言語を設定する
+- `discordbridge language <language>` Discordに通知する死亡メッセージと進捗名の言語を設定する
 - `discordbridge bottoken set <token>` DiscordのBotのトークンを設定する
 - `discordbridge bottoken remove` DiscordのBotのトークンを削除する
 - `discordbridge channel set <channel_id>` Discordの通知先のチャンネルIDを設定する
