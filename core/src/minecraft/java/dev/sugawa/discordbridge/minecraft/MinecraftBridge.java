@@ -64,21 +64,40 @@ public final class MinecraftBridge {
         runSafely("handle a chat message", () -> bridge.playerChatted(toPlayerInfo(player), render(message)));
     }
 
-    /** 進捗の達成. 表示の無い進捗 (レシピなど) も渡してよい. */
+    /**
+     * 進捗の達成. 表示の無い進捗 (レシピなど) も渡してよい.
+     * 偽のプレイヤーが参加中の持ち主の進捗を進めたときは, 持ち主の達成とする.
+     */
     public void onAdvancement(ServerPlayer player, AdvancementHolder advancement) {
-        runSafely(
-                "handle an advancement",
-                () -> advancement
-                        .value()
-                        .display()
-                        .filter(AdvancementDisplays::announcesToChat)
-                        .map(AdvancementDisplays::title)
-                        .ifPresent(title -> bridge.advancementEarned(toPlayerInfo(player), render(title))));
+        runSafely("handle an advancement", () -> {
+            ServerPlayer online = findOnline(player);
+            if (online != null) {
+                notifyAdvancement(online, advancement);
+            }
+        });
     }
 
-    /** 死亡. CombatTracker が消える前 (die の先頭) に呼ぶ. */
+    private void notifyAdvancement(ServerPlayer player, AdvancementHolder advancement) {
+        advancement
+                .value()
+                .display()
+                .filter(AdvancementDisplays::announcesToChat)
+                .map(AdvancementDisplays::title)
+                .ifPresent(title -> bridge.advancementEarned(toPlayerInfo(player), render(title)));
+    }
+
+    /** 死亡. CombatTracker が消える前 (die の先頭) に呼ぶ. 参加していない偽のプレイヤーは通知しない. */
     public void onDeath(ServerPlayer player) {
-        runSafely("handle a player death", () -> bridge.playerDied(toPlayerInfo(player), render(deathMessage(player))));
+        runSafely("handle a player death", () -> {
+            if (findOnline(player) == player) {
+                bridge.playerDied(toPlayerInfo(player), render(deathMessage(player)));
+            }
+        });
+    }
+
+    /** 同じUUIDで参加しているプレイヤー. いなければ null. */
+    private static ServerPlayer findOnline(ServerPlayer player) {
+        return player.level().getServer().getPlayerList().getPlayer(player.getUUID());
     }
 
     private static Component deathMessage(ServerPlayer player) {

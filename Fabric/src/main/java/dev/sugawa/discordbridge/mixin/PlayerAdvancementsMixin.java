@@ -26,6 +26,6 @@ abstract class PlayerAdvancementsMixin {
                                     "Lnet/minecraft/advancements/AdvancementRewards;grant(Lnet/minecraft/server/level/ServerPlayer;)V"))
     private void discordbridge$fireAdvancement(
             AdvancementHolder advancement, String criterion, CallbackInfoReturnable<Boolean> callback) {
-        PlayerEvents.fireAdvancement(player, advancement);
+        PlayerEvents.ADVANCEMENT.invoker().onAdvancement(player, advancement);
     }
 }
