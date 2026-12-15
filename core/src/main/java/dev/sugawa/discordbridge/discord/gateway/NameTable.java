@@ -13,6 +13,9 @@ import java.util.stream.Collectors;
 
 /** Gatewayのイベントから作る名前の表. スレッドはチャンネルとして扱う. */
 final class NameTable implements DiscordNames {
+    /** Botが見られないチャンネル. 名前は伏せられている. */
+    private static final long CHANNEL_OBFUSCATED = 1 << 17;
+
     private final Map<String, GuildNames> guilds = new ConcurrentHashMap<>();
 
     @Override
@@ -38,11 +41,10 @@ final class NameTable implements DiscordNames {
             case "GUILD_UPDATE" -> renameGuild(data);
             case "GUILD_DELETE" -> removeGuild(data);
             case "CHANNEL_CREATE", "CHANNEL_UPDATE", "THREAD_CREATE", "THREAD_UPDATE" ->
-                withGuild(data, guild -> put(guild.channels, data));
+                withGuild(data, guild -> putChannel(guild, data));
             case "CHANNEL_DELETE", "THREAD_DELETE" ->
                 withGuild(data, guild -> JsonFields.text(data, "id").ifPresent(guild.channels::remove));
-            case "THREAD_LIST_SYNC" ->
-                withGuild(data, guild -> putAll(guild.channels, JsonFields.objects(data, "threads")));
+            case "THREAD_LIST_SYNC" -> withGuild(data, guild -> putChannels(guild, data, "threads"));
             case "GUILD_ROLE_CREATE", "GUILD_ROLE_UPDATE" ->
                 withGuild(data, guild -> put(guild.roles, JsonFields.object(data, "role")));
             case "GUILD_ROLE_DELETE" ->
@@ -64,9 +66,9 @@ final class NameTable implements DiscordNames {
         }
         GuildNames guild = new GuildNames();
         guild.name = JsonFields.text(data, "name").orElse(null);
-        putAll(guild.channels, JsonFields.objects(data, "channels"));
-        putAll(guild.channels, JsonFields.objects(data, "threads"));
-        putAll(guild.roles, JsonFields.objects(data, "roles"));
+        putChannels(guild, data, "channels");
+        putChannels(guild, data, "threads");
+        JsonFields.objects(data, "roles").forEach(role -> put(guild.roles, role));
         JsonFields.text(data, "id").ifPresent(id -> guilds.put(id, guild));
     }
 
@@ -90,8 +92,22 @@ final class NameTable implements DiscordNames {
         JsonFields.text(data, "guild_id").map(guilds::get).ifPresent(change);
     }
 
-    private static void putAll(Map<String, String> names, List<JsonObject> entries) {
-        entries.forEach(entry -> put(names, entry));
+    private static void putChannels(GuildNames guild, JsonObject data, String key) {
+        JsonFields.objects(data, key).forEach(channel -> putChannel(guild, channel));
+    }
+
+    private static void putChannel(GuildNames guild, JsonObject channel) {
+        if (isObfuscated(channel)) {
+            JsonFields.text(channel, "id").ifPresent(guild.channels::remove);
+        } else {
+            put(guild.channels, channel);
+        }
+    }
+
+    private static boolean isObfuscated(JsonObject channel) {
+        return JsonFields.text(channel, "flags")
+                .filter(flags -> (Long.parseLong(flags) & CHANNEL_OBFUSCATED) != 0)
+                .isPresent();
     }
 
     private static void put(Map<String, String> names, JsonObject entry) {

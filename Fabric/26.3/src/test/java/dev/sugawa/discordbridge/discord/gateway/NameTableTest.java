@@ -34,6 +34,12 @@ class NameTableTest {
     }
 
     @Test
+    void doesNotNameHiddenChannel() {
+        apply("CHANNEL_UPDATE", "{\"guild_id\":\"1\",\"id\":\"2\",\"name\":\"___hidden___\",\"flags\":131072}");
+        assertNames("guild", null, "thread", "admin");
+    }
+
+    @Test
     void forgetsLeftGuild() {
         apply("GUILD_DELETE", "{\"id\":\"1\"}");
         assertNames(null, null, null, null);

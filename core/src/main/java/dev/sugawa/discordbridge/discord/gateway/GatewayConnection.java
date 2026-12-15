@@ -44,7 +44,8 @@ final class GatewayConnection implements WebSocket.Listener {
 
     /** 接続を始める. timeoutはWebSocketがつながるまでの上限. */
     void open(HttpClient http, CompletableFuture<URI> address, Duration timeout) {
-        address.thenCompose(url -> http.newWebSocketBuilder().connectTimeout(timeout).buildAsync(withQuery(url), this))
+        address.thenCompose(url ->
+                        http.newWebSocketBuilder().connectTimeout(timeout).buildAsync(withQuery(url), this))
                 .whenComplete((opened, error) -> reportFailure(error));
     }
 
