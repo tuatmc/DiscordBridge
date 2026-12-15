@@ -1,15 +1,16 @@
 package dev.sugawa.discordbridge.fabric;
 
+import dev.sugawa.discordbridge.fabric.config.FabricConfigProvider;
+import dev.sugawa.discordbridge.minecraft.MinecraftBridge;
 import net.fabricmc.api.DedicatedServerModInitializer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.fabricmc.loader.api.FabricLoader;
 
 /** Fabric版のエントリーポイント. */
 public final class DiscordBridgeFabric implements DedicatedServerModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("DiscordBridge");
-
     @Override
     public void onInitializeServer() {
-        LOGGER.info("DiscordBridge loaded");
+        FabricLoader loader = FabricLoader.getInstance();
+        FabricEvents.register(new MinecraftBridge(
+                new FabricConfigProvider(loader.getConfigDir()), new FabricModTranslations(loader.getAllMods())));
     }
 }
