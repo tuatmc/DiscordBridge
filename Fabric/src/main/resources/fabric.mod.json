@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "discordbridge",
+  "version": "${version}",
+  "name": "DiscordBridge",
+  "description": "Connects a Minecraft server with Discord.",
+  "authors": ["sugawa"],
+  "contact": {
+    "sources": "https://github.com/tuatmc/DiscordBridge"
+  },
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "server": ["dev.sugawa.discordbridge.fabric.DiscordBridgeFabric"]
+  },
+  "mixins": ["discordbridge.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${fabricLoader}",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}",
+    "fabric-api": "*"
+  }
+}

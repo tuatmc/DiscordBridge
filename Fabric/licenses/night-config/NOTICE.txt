@@ -1,0 +1,12 @@
+This mod bundles Night Config (com.electronwill.night-config:core and
+com.electronwill.night-config:toml) as unmodified nested jars in
+META-INF/jars/.
+
+Night Config is copyright TheElectronWill and contributors, and is licensed
+under the GNU Lesser General Public License v3.0. See LGPL-3.0.txt and
+GPL-3.0.txt in this directory.
+
+Source code: https://github.com/TheElectronWill/night-config
+
+You may replace the nested jars with a modified version of Night Config.
+DiscordBridge itself is licensed under the MIT License.

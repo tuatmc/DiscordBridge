@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "discordbridge"
+version = "${version}"
+displayName = "DiscordBridge"
+authors = "sugawa"
+displayURL = "https://github.com/tuatmc/DiscordBridge"
+description = "Connects a Minecraft server with Discord."
+
+[[mixins]]
+config = "discordbridge.mixins.json"
+
+[[dependencies.discordbridge]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge},)"
+ordering = "NONE"
+side = "SERVER"
+
+[[dependencies.discordbridge]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft}]"
+ordering = "NONE"
+side = "SERVER"
