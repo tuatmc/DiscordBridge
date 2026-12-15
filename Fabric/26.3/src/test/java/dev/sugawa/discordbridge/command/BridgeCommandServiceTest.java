@@ -98,6 +98,7 @@ class BridgeCommandServiceTest {
             assertHidesToken(result, false);
             assertTrue(text.contains("near line 130"));
             assertTrue(text.contains("keeps using the previous settings"));
+            assertFalse(text.contains("Nothing was changed"));
             assertTrue(text.contains("discordbridge reload"));
         }
         assertEquals(Map.of(), control.file);

@@ -98,7 +98,10 @@ public final class BridgeCommandService implements CommandService {
             control.reload();
             return success("The DiscordBridge settings have been reloaded.");
         } catch (ConfigException e) {
-            return failure(e.getMessage(), currentState(), "Fix the file, then run \"discordbridge reload\" again.");
+            return failure(
+                    e.getMessage(),
+                    currentState(),
+                    "Fix the config file or its permissions, then run \"discordbridge reload\" again.");
         }
     }
 
@@ -132,7 +135,7 @@ public final class BridgeCommandService implements CommandService {
             return failure(
                     e.getMessage(),
                     currentState(),
-                    "Fix the file and run \"discordbridge reload\", then run this command again.");
+                    "Fix the config file or its permissions and run \"discordbridge reload\", then run this command again.");
         }
     }
 
@@ -145,9 +148,7 @@ public final class BridgeCommandService implements CommandService {
     }
 
     private String currentState() {
-        return control.config().isPresent()
-                ? "Nothing was changed. DiscordBridge keeps using the previous settings."
-                : NOT_LOADED;
+        return control.config().isPresent() ? "DiscordBridge keeps using the previous settings." : NOT_LOADED;
     }
 
     private String describeChannel(String channelId) {
