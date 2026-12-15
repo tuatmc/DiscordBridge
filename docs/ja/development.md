@@ -39,7 +39,7 @@ mise run test
 | --- | --- |
 | `core/src/main` | DiscordBridgeのコードでMinecraftを参照しない |
 | `core/src/minecraft` | Minecraftを参照して,ランタイムに触れないコードとリソース. |
-| `<ランタイム>/src` | バージョンで変わらない,ランタイムに触れるコードとリソース.`client`はクライアント用 |
+| `<ランタイム>/src` | バージョンで変わらない,ランタイムに触れるコードとリソース. |
 | `<ランタイム>/<バージョン>/src` | バージョンで違う,ランタイムに触れるコード |
 
 - バージョンで違うコードは小さいクラスに分け,中身が同じバージョンがあってもそれぞれに置く
@@ -125,7 +125,7 @@ mise run test
   - https://docs.discord.com/developers/reference
 - スレッド処理でメインスレッドを止めないようにする
 - 自分が送ったメッセージは無視する
-- アイコンはhttps://mcheads.org/で取得
+- アイコンはhttps://api.mcheads.org/で取得
 - 文字列置換例
 ```java
 /**
