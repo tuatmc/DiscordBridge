@@ -1,6 +1,7 @@
 package dev.sugawa.discordbridge.neoforge.config;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.concurrent.SynchronizedConfig;
 import com.electronwill.nightconfig.core.io.IndentStyle;
 import com.electronwill.nightconfig.core.io.NewlineStyle;
 import com.electronwill.nightconfig.core.io.ParsingMode;
@@ -17,14 +18,16 @@ final class TomlText {
     private TomlText() {}
 
     /** 項目の順序を保つ空のConfig. */
-    static CommentedConfig emptyConfig() {
-        return TomlFormat.newConfig(LinkedHashMap::new);
+    static SynchronizedConfig emptyConfig() {
+        return new SynchronizedConfig(TomlFormat.instance(), LinkedHashMap::new);
     }
 
-    /** 読めなければNight Configの例外を投げる. 例外の文はファイルの中身を含みうる. */
+    /** NeoForgeの標準と同じ方法で読む. 読めなければNight Configの例外を投げ, その文はファイルの中身を含みうる. */
     static CommentedConfig parse(Reader reader) {
-        CommentedConfig config = emptyConfig();
-        new TomlParser().parse(reader, config, ParsingMode.REPLACE);
+        SynchronizedConfig config = emptyConfig();
+        config.bulkCommentedUpdate(view -> {
+            new TomlParser().parse(reader, view, ParsingMode.REPLACE);
+        });
         return config;
     }
 
