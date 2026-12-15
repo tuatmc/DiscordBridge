@@ -6,14 +6,17 @@ import dev.sugawa.discordbridge.platform.MinecraftAccess;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 
 /** 動いているサーバーの機能. */
 public final class ServerAccess implements MinecraftAccess {
-    private static final String ENGLISH = "/assets/minecraft/lang/en_us.json";
+    private static final String ENGLISH = "assets/minecraft/lang/en_us.json";
 
     private final MinecraftServer server;
 
@@ -32,13 +35,26 @@ public final class ServerAccess implements MinecraftAccess {
         return server.getServerDirectory();
     }
 
+    /** FabricではModのjarが先に見つかるので, Minecraftのjarのものを優先する. */
     @Override
     public InputStream openEnglish() throws IOException {
-        InputStream english = MinecraftServer.class.getResourceAsStream(ENGLISH);
-        if (english == null) {
+        Optional<URL> english = findInMinecraftJar();
+        InputStream json = english.isPresent()
+                ? english.get().openStream()
+                : MinecraftServer.class.getResourceAsStream("/" + ENGLISH);
+        if (json == null) {
             throw new FileNotFoundException(ENGLISH);
         }
-        return english;
+        return json;
+    }
+
+    private static Optional<URL> findInMinecraftJar() throws IOException {
+        String classFile = MinecraftServer.class.getName().replace('.', '/') + ".class";
+        String classUrl = String.valueOf(MinecraftServer.class.getResource("/" + classFile));
+        String expected = classUrl.replace(classFile, ENGLISH);
+        return Collections.list(MinecraftServer.class.getClassLoader().getResources(ENGLISH)).stream()
+                .filter(url -> url.toString().equals(expected))
+                .findFirst();
     }
 
     @Override
