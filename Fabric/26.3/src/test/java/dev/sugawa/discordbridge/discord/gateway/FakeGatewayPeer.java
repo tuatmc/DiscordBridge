@@ -12,7 +12,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 
 /** 偽のDiscordから見た1本の接続. */
-final class FakeGatewayPeer {
+public final class FakeGatewayPeer {
     private static final String WEBSOCKET_ID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final int CONTINUATION = 0;
     private static final int TEXT = 1;
@@ -39,11 +39,11 @@ final class FakeGatewayPeer {
         return path;
     }
 
-    void hello(int heartbeatMillis) throws IOException {
+    public void hello(int heartbeatMillis) throws IOException {
         send("{\"op\":10,\"d\":{\"heartbeat_interval\":" + heartbeatMillis + "}}");
     }
 
-    void event(String name, int sequence, String data) throws IOException {
+    public void event(String name, int sequence, String data) throws IOException {
         sendInFragments(
                 "{\"op\":0,\"t\":\"" + name + "\",\"s\":" + sequence + ",\"d\":" + data + "}", Integer.MAX_VALUE);
     }
@@ -63,7 +63,7 @@ final class FakeGatewayPeer {
         }
     }
 
-    void close(int code) throws IOException {
+    public void close(int code) throws IOException {
         writeFrame(0x80 | CLOSE, new byte[] {(byte) (code >> 8), (byte) code}, 0, 2);
     }
 
@@ -73,7 +73,7 @@ final class FakeGatewayPeer {
     }
 
     /** 次のheartbeat以外の内容. */
-    JsonObject read() throws IOException {
+    public JsonObject read() throws IOException {
         JsonObject payload = readAny();
         while (payload.get("op").getAsInt() == GatewayPayloads.HEARTBEAT) {
             payload = readAny();
@@ -88,7 +88,7 @@ final class FakeGatewayPeer {
     }
 
     /** 閉じられるまで読み, 切断コードを返す. */
-    int readCloseCode() throws IOException {
+    public int readCloseCode() throws IOException {
         byte[] frame = readFrame(CLOSE);
         return (frame[0] & 0xff) << 8 | frame[1] & 0xff;
     }

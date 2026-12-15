@@ -16,14 +16,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** GET /gateway とWebSocketだけを話す偽のDiscord. 何を返すかはテストが決める. */
-final class FakeGateway implements AutoCloseable {
+public final class FakeGateway implements AutoCloseable {
     private static final int TIMEOUT_MILLIS = 10_000;
 
     private final ServerSocket server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
     private final BlockingQueue<FakeGatewayPeer> peers = new LinkedBlockingQueue<>();
     private final AtomicInteger addressRequests = new AtomicInteger();
 
-    FakeGateway() throws IOException {
+    public FakeGateway() throws IOException {
         Thread thread = new Thread(this::acceptAll, "FakeGateway");
         thread.setDaemon(true);
         thread.start();
@@ -33,7 +33,7 @@ final class FakeGateway implements AutoCloseable {
         return URI.create("http://127.0.0.1:" + server.getLocalPort());
     }
 
-    String socketUrl(String path) {
+    public String socketUrl(String path) {
         return "ws://127.0.0.1:" + server.getLocalPort() + path;
     }
 
@@ -42,7 +42,7 @@ final class FakeGateway implements AutoCloseable {
     }
 
     /** 次の接続を待つ. */
-    FakeGatewayPeer accept() throws InterruptedException {
+    public FakeGatewayPeer accept() throws InterruptedException {
         FakeGatewayPeer peer = acceptWithin(TIMEOUT_MILLIS);
         if (peer == null) {
             throw new AssertionError("No connection");
@@ -51,7 +51,7 @@ final class FakeGateway implements AutoCloseable {
     }
 
     /** 次の接続を待つ. 来なければnull. */
-    FakeGatewayPeer acceptWithin(long millis) throws InterruptedException {
+    public FakeGatewayPeer acceptWithin(long millis) throws InterruptedException {
         return peers.poll(millis, TimeUnit.MILLISECONDS);
     }
 

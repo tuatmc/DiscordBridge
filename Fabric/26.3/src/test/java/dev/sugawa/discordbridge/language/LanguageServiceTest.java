@@ -1,6 +1,7 @@
 package dev.sugawa.discordbridge.language;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import dev.sugawa.discordbridge.discord.incoming.ChatLine;
 import dev.sugawa.discordbridge.platform.MinecraftAccess;
@@ -76,6 +77,20 @@ class LanguageServiceTest {
         start("ja_jp");
         assertFinds(Map.of("both", "English", "mod", "English"));
         assertEquals(List.of(), cachedFiles());
+    }
+
+    @Test
+    void loadsSameLanguageAgainOnlyAfterFailure() throws Exception {
+        server.corrupt(JAPANESE);
+        start("ja_jp");
+        server.restore(JAPANESE);
+        service.change("ja_jp");
+        awaitLoading();
+        assertFinds(Map.of("both", "日本語"));
+
+        Translations loaded = service.current();
+        service.change("ja-JP");
+        assertSame(loaded, service.current());
     }
 
     @Test

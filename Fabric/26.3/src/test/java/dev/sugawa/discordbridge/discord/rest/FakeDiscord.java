@@ -19,9 +19,9 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /** 決めた順に応答し, 尽きたら200を返す偽のDiscord. */
-final class FakeDiscord implements AutoCloseable {
-    record Request(String path, String authorization, String userAgent, JsonObject body) {
-        String content() {
+public final class FakeDiscord implements AutoCloseable {
+    public record Request(String path, String authorization, String userAgent, JsonObject body) {
+        public String content() {
             return body.get("content").getAsString();
         }
 
@@ -30,7 +30,7 @@ final class FakeDiscord implements AutoCloseable {
         }
     }
 
-    record Reply(int status, String retryAfter, String body, long delayMillis) {
+    public record Reply(int status, String retryAfter, String body, long delayMillis) {
         static Reply status(int status) {
             return new Reply(status, null, "{}", 0);
         }
@@ -41,7 +41,7 @@ final class FakeDiscord implements AutoCloseable {
     private final Queue<Reply> replies = new ConcurrentLinkedQueue<>();
     private final BlockingQueue<Request> requests = new LinkedBlockingQueue<>();
 
-    FakeDiscord(Reply... replies) throws IOException {
+    public FakeDiscord(Reply... replies) throws IOException {
         this.replies.addAll(List.of(replies));
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", this::handle);
@@ -49,11 +49,11 @@ final class FakeDiscord implements AutoCloseable {
         server.start();
     }
 
-    URI apiBase() {
+    public URI apiBase() {
         return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/v10");
     }
 
-    Request next() throws InterruptedException {
+    public Request next() throws InterruptedException {
         Request request = requests.poll(5, TimeUnit.SECONDS);
         if (request == null) {
             throw new AssertionError("No request arrived");
@@ -61,8 +61,18 @@ final class FakeDiscord implements AutoCloseable {
         return request;
     }
 
-    boolean staysQuiet() throws InterruptedException {
+    public boolean staysQuiet() throws InterruptedException {
         return requests.poll(150, TimeUnit.MILLISECONDS) == null;
+    }
+
+    /** GET /gateway にこのURLを返す. */
+    public void serveGateway(String socketUrl) {
+        byte[] body = ("{\"url\":\"" + socketUrl + "\"}").getBytes(StandardCharsets.UTF_8);
+        server.createContext("/api/v10/gateway", exchange -> {
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
     }
 
     private void handle(HttpExchange exchange) throws IOException {
