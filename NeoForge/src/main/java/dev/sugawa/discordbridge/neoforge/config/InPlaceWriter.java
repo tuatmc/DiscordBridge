@@ -34,7 +34,7 @@ final class InPlaceWriter {
         return content;
     }
 
-    /** 開いたファイルの内容を入れ替える. */
+    /** 開いたファイルの内容を入れ替える. 電源断で元の末尾だけを失わないよう, ディスクに書き出してから切り詰める. */
     static void overwrite(RandomAccessFile file, byte[] content) throws IOException {
         byte[] original = new byte[(int) file.length()];
         file.readFully(original);
@@ -42,6 +42,7 @@ final class InPlaceWriter {
         try {
             file.seek(0);
             file.write(content);
+            file.getFD().sync();
             file.setLength(content.length);
         } catch (IOException e) {
             restore(file, original, e);
