@@ -1,6 +1,7 @@
 package dev.sugawa.discordbridge.forge.config;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.ConfigSpec.CorrectionAction;
 import dev.sugawa.discordbridge.config.ConfigChange;
 import dev.sugawa.discordbridge.config.ConfigException;
 import dev.sugawa.discordbridge.config.ConfigValues;
@@ -11,12 +12,14 @@ import net.minecraftforge.common.ForgeConfigSpec;
 
 /** ForgeのConfig. Forgeには登録せず, loadとupdateのときだけファイルに触れる. */
 public final class ForgeConfigProvider implements ConfigProvider {
+    private static final String FILE_NAME = "discordbridge-server.toml";
+
     private final ForgeConfigSpec spec = ConfigSpecs.create();
     private final TomlFile file;
 
     /** Configのディレクトリを渡す. */
     public ForgeConfigProvider(Path configDirectory) {
-        file = new TomlFile(configDirectory.resolve("discordbridge-server.toml"));
+        file = new TomlFile(configDirectory.resolve(FILE_NAME));
     }
 
     @Override
@@ -48,9 +51,15 @@ public final class ForgeConfigProvider implements ConfigProvider {
         return document.endsWithComment() || !spec.isCorrect(document.config());
     }
 
+    /** 標準は点を含む未知の名前を消し残すので, 名前のまま消す. */
     private void correct(CommentedConfig config) throws ConfigException {
         file.backUp();
-        spec.correct(config);
+        InvalidValues.warn(config, FILE_NAME);
+        spec.correct(config, (action, path, oldValue, newValue) -> {
+            if (action == CorrectionAction.REMOVE) {
+                config.remove(path);
+            }
+        });
     }
 
     private static ConfigValues valuesOf(CommentedConfig config) {

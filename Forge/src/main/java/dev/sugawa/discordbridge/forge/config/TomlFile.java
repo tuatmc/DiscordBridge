@@ -43,7 +43,11 @@ final class TomlFile {
         String text = TomlText.format(config);
         try {
             Files.createDirectories(path.getParent());
-            Files.writeString(path, text);
+            InPlaceWriter.write(path, text);
+        } catch (ContentLostException e) {
+            String message = "Cannot write " + path + ": " + e.getMessage() + NumberedBackup.describeNewest(path);
+            LOGGER.error(message);
+            throw new ConfigException(message, e);
         } catch (IOException e) {
             throw new ConfigException("Cannot write " + path + ": " + e, e);
         }
@@ -56,7 +60,7 @@ final class TomlFile {
         }
         try {
             Path backup = NumberedBackup.create(path);
-            LOGGER.warn("{} was corrected. Its previous content is in {}", path, backup);
+            LOGGER.warn("Correcting {}. Its previous content is in {}", path, backup);
         } catch (IOException e) {
             throw new ConfigException("Cannot back up " + path + ": " + e, e);
         }

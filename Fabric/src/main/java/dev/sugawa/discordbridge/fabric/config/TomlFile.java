@@ -6,9 +6,13 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** tomlのファイル. 権限を変えないよう, 置き換えずに上書きする. */
 final class TomlFile {
+    private static final Logger LOGGER = LoggerFactory.getLogger("DiscordBridge");
+
     private final Path path;
 
     /** ファイルの場所を渡す. まだ読まない. */
@@ -42,7 +46,11 @@ final class TomlFile {
         String text = document.render();
         try {
             Files.createDirectories(path.toAbsolutePath().getParent());
-            Files.writeString(path, text);
+            InPlaceWriter.write(path, text);
+        } catch (ContentLostException e) {
+            String message = "Cannot write " + path + ": " + e.getMessage();
+            LOGGER.error(message);
+            throw new ConfigException(message, e);
         } catch (IOException e) {
             throw new ConfigException("Cannot write " + path + ": " + e, e);
         }

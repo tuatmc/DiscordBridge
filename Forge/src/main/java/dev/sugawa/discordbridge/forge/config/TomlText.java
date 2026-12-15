@@ -17,16 +17,21 @@ import java.util.LinkedHashMap;
 final class TomlText {
     private static final String BYTE_ORDER_MARK = "﻿";
 
+    /** Night Configは最後の項目より後のコメントを捨てるので, 読む間だけ末尾に足して受け取るテーブル. */
+    private static final String END_TABLE = "discordbridge-end-of-file";
+
     private TomlText() {}
 
     /** 順序を保って読む. 例外の文にトークンが入りうるので, 読めなければ行番号だけを伝える. */
     static TomlDocument parse(String text, Path source) throws ConfigException {
         String content = normalize(text);
         CommentedConfig config = TomlFormat.newConfig(LinkedHashMap::new);
-        LineNumberReader reader = new LineNumberReader(new StringReader(content));
+        LineNumberReader reader = new LineNumberReader(new StringReader(content + "[" + END_TABLE + "]\n"));
         try {
             TomlFormat.instance().createParser().parse(reader, config, ParsingMode.REPLACE);
-            return new TomlDocument(config, endsWithComment(content));
+            boolean endsWithComment = config.removeComment(END_TABLE) != null;
+            config.remove(END_TABLE);
+            return new TomlDocument(config, endsWithComment);
         } catch (RuntimeException e) {
             long line = Math.min(reader.getLineNumber() + 1, content.lines().count());
             throw new ConfigException("Cannot read " + source + ": invalid TOML near line " + line, null);
@@ -36,11 +41,6 @@ final class TomlText {
     private static String normalize(String text) {
         String content = text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text;
         return content.replace("\r\n", "\n") + "\n";
-    }
-
-    private static boolean endsWithComment(String text) {
-        String content = text.stripTrailing();
-        return content.substring(content.lastIndexOf('\n') + 1).stripLeading().startsWith("#");
     }
 
     /** 人が編集しやすい書式で書く. 引用符を含む文字列は, できるだけエスケープの要らない書き方にする. */
