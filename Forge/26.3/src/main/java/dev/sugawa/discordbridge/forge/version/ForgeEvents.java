@@ -51,7 +51,13 @@ public final class ForgeEvents {
         });
     }
 
+    /**
+     * 監視用のリスナーで, ほかのModが取り消したり書き換えたりした後に受け取る.
+     * EventBus 7.0.6以前は, 普通のリスナーが無いと監視用のリスナーを呼ばないので, 何もしないリスナーも足す.
+     */
     private static void registerCancellable(MinecraftBridge bridge) {
+        ServerChatEvent.BUS.addListener(event -> {});
+        LivingDeathEvent.BUS.addListener(event -> {});
         ServerChatEvent.BUS.addListener((event, cancelled) -> {
             if (!cancelled) {
                 bridge.onChat(event.getPlayer(), event.getMessage());
