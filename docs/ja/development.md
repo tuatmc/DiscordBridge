@@ -123,7 +123,9 @@ mise run test
 - 専用サーバーのjarには英語の言語ファイルしかないので,死亡メッセージや進捗名の翻訳はDiscordBridgeが持つ
 - バニラの翻訳は,各バージョンのバニラのアセット(`例: ja_jp.json`)を`core/src/minecraft-<バージョン>`にコピーする
   - `en_us.json`はサーバーのjarにあるのでコピーしない
-  - 他の言語は全てコピー
+  - language の言語ファイルを初回起動時にMojangの配布元から取得して保存する
+    - 取得できなければ en_us を使う
+    - キャッシュをし, 起動時にキャッシュがあればそれを使う
 - Modのアイテムなどの翻訳は,それぞれのModのjarにある`assets/<modid>/lang/`から読み込む
   - jarの読み込みはランタイムに触れるので各ランタイムに置き,読み込んだ翻訳をcoreに渡す
 - 翻訳が見つからないキーはen_usで表示する
@@ -139,6 +141,8 @@ mise run test
 - 自分が送ったメッセージは無視する
 - Discordに送るときは`allowed_mentions`の`parse`を空にし,Minecraftのチャットからメンションさせない
 - アイコンはhttps://api.mcheads.org/で取得
+- Discordに通知する進捗は announce_to_chat が有効なものだけにする
+- Discordのサーバ名,チャンネル名,ユーザ名がメッセージに含まれていればIDを送らず表示名にフォーマットする
 - 文字列置換例
   - Discordに送る`json`には`expandJson`,Minecraftに送る`format`には`expand`を使う
 ```java
@@ -205,7 +209,7 @@ private static boolean isAlnum(char c) {
 }
 ```
 
-## Config
+## Config (default)
 
 ```toml
 [minecraft]
@@ -288,6 +292,45 @@ op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop
     }
     '''
 
+  [minecraft.server_start]
+    # サーバーが起動したときの通知
+    enabled = true # 通知するか
+    json = '''
+    {
+      "embeds": [{
+        "title": "サーバーが起動しました！ :white_check_mark:"
+        "color": 3270169
+      }]
+    }
+    '''
+
+  [minecraft.server_stop]
+    # サーバーが停止したときの通知
+    enabled = true # 通知するか
+    json = '''
+    {
+      "embeds": [{
+        "title": "サーバーが停止しました！ :x:"
+        "color": 15476519
+      }]
+    }
+    '''
+
+  [minecraft.botreload]
+    # DiscordBridgeの設定を再読み込みしたり,DiscordのBotのトークンを設定したときの通知
+    enabled = true # 通知するか
+    json = '''
+    {
+      "embeds": [{
+        "author": {
+          "name": "DiscordBridgeの設定を再読み込みしました！",
+          "icon_url": "${avatarUrl}"
+        },
+        "color": 0
+      }]
+    }
+    '''
+
 [discord]
 bot_token = "" # DiscordのBotのトークン
 channel_id = "" # Discordの通知先のチャンネルID
@@ -298,3 +341,31 @@ ignore_bot = true # DiscordのBotのメッセージを無視するか
   format = "<${displayName}> ${message}" # Minecraftに送るチャットのフォーマット
 
 ```
+
+## command
+
+- `help` 以外はconfigの値を変更してconfigファイルにも反映する
+- `help` 以外はbotreloadの通知を送る
+- `reload` は手動でconfigファイルを編集したときに使う
+
+### 一覧
+
+- `discordbridge help` DiscordBridgeのコマンド一覧を表示する
+- `discordbridge help <command>` DiscordBridgeのコマンドの使い方を表示する
+- `discordbridge language <language>` Discordに通知するメッセージの言語を設定する
+- `discordbridge bottoken set <token>` DiscordのBotのトークンを設定する
+- `discordbridge bottoken remove` DiscordのBotのトークンを削除する
+- `discordbridge channel set <channel_id>` Discordの通知先のチャンネルIDを設定する
+- `discordbridge channel get` Discordの通知先のチャンネルIDとチャンネル名を表示する
+- `discordbridge channel remove` Discordの通知先のチャンネルIDを削除
+- `discordbridge reload` DiscordBridgeの設定を再読み込みする
+- `discordbridge message <type> [enable|disable]` Discordに通知するメッセージの種類を有効/無効にする
+  - `discordbridge message player_join [enable|disable]` サーバーに参加したときの通知を有効/無効にする
+  - `discordbridge message player_leave [enable|disable]` サーバーから退出したときの通知を有効/無効にする
+  - `discordbridge message chat [enable|disable]` チャットメッセージの通知を有効/無効にする
+  - `discordbridge message advancement [enable|disable]` 進捗を達成したときの通知を有効/無効にする
+  - `discordbridge message death [enable|disable]` 死亡したときの通知を有効/無効にする
+  - `discordbridge message botreload [enable|disable]` DiscordBridgeの設定を再読み込みしたときの通知を有効/無効にする
+  - `discordbridge message server_start [enable|disable]` サーバーが起動したときの通知を有効/無効にする
+  - `discordbridge message server_stop [enable|disable]` サーバーが停止したときの通知を有効/無効にする
+  - `discordbridge message discordchat [enable|disable]` DiscordのチャットメッセージをMinecraftに送る通知を有効/無効にする
