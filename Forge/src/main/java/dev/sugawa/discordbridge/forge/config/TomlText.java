@@ -15,19 +15,27 @@ import java.util.LinkedHashMap;
 
 /** tomlの文字列とConfigの変換. */
 final class TomlText {
+    private static final String BYTE_ORDER_MARK = "﻿";
+
     private TomlText() {}
 
     /** 順序を保って読む. 例外の文にトークンが入りうるので, 読めなければ行番号だけを伝える. */
     static TomlDocument parse(String text, Path source) throws ConfigException {
+        String content = normalize(text);
         CommentedConfig config = TomlFormat.newConfig(LinkedHashMap::new);
-        LineNumberReader reader = new LineNumberReader(new StringReader(text.replace("\r\n", "\n")));
+        LineNumberReader reader = new LineNumberReader(new StringReader(content));
         try {
             TomlFormat.instance().createParser().parse(reader, config, ParsingMode.REPLACE);
-            return new TomlDocument(config, endsWithComment(text));
+            return new TomlDocument(config, endsWithComment(content));
         } catch (RuntimeException e) {
-            int line = reader.getLineNumber() + 1;
-            throw new ConfigException(source + " is not valid TOML (near line " + line + ")", null);
+            long line = Math.min(reader.getLineNumber() + 1, content.lines().count());
+            throw new ConfigException("Cannot read " + source + ": invalid TOML near line " + line, null);
         }
+    }
+
+    private static String normalize(String text) {
+        String content = text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text;
+        return content.replace("\r\n", "\n") + "\n";
     }
 
     private static boolean endsWithComment(String text) {
@@ -35,31 +43,29 @@ final class TomlText {
         return content.substring(content.lastIndexOf('\n') + 1).stripLeading().startsWith("#");
     }
 
-    /** 複数行の文字列は, できるだけエスケープの要らない '''で書く. */
+    /** 人が編集しやすい書式で書く. 引用符を含む文字列は, できるだけエスケープの要らない書き方にする. */
     static String format(CommentedConfig config) {
         TomlWriter writer = TomlFormat.instance().createWriter();
         writer.setIndent(IndentStyle.SPACES_2);
         writer.setNewline(NewlineStyle.UNIX);
-        writer.setWriteStringMultilinePredicate(TomlText::fitsMultiline);
-        writer.setWriteStringLiteralPredicate(TomlText::fitsMultilineLiteral);
+        writer.setWriteStringMultilinePredicate(TomlText::isMultilineLiteral);
+        writer.setWriteStringLiteralPredicate(text -> isMultilineLiteral(text) || isSingleLineLiteral(text));
         StringWriter output = new ClosingQuotesFixer();
         writer.write(config, output);
         return output.toString();
     }
 
-    private static boolean fitsMultiline(String value) {
-        return value.contains("\n") && !value.contains("\r") && !value.contains("\"\"\"");
+    private static boolean isMultilineLiteral(String text) {
+        return text.contains("\n") && !text.contains("'''") && !text.endsWith("'") && !needsEscape(text);
     }
 
-    private static boolean fitsMultilineLiteral(String value) {
-        return fitsMultiline(value)
-                && !value.contains("'''")
-                && !value.endsWith("'")
-                && value.chars().noneMatch(TomlText::needsEscape);
+    private static boolean isSingleLineLiteral(String text) {
+        boolean cleanerAsLiteral = text.contains("\"") || text.contains("\\");
+        return cleanerAsLiteral && !text.contains("\n") && !text.contains("'") && !needsEscape(text);
     }
 
-    private static boolean needsEscape(int character) {
-        return Character.isISOControl(character) && character != '\n' && character != '\t';
+    private static boolean needsEscape(String text) {
+        return text.chars().anyMatch(c -> Character.isISOControl(c) && c != '\t' && c != '\n');
     }
 
     /** Night Config 3.7.4は '''の文字列を4つの引用符で閉じ, 値が変わるので, 3つに直す. */

@@ -32,9 +32,9 @@ final class TomlFile {
         try {
             return Files.readString(path);
         } catch (CharacterCodingException e) {
-            throw new ConfigException(path + " is not encoded in UTF-8", e);
+            throw new ConfigException("Cannot read " + path + ": it is not saved as UTF-8", e);
         } catch (IOException e) {
-            throw new ConfigException("Could not read " + path + ": " + e, e);
+            throw new ConfigException("Cannot read " + path + ": " + e, e);
         }
     }
 
@@ -45,7 +45,7 @@ final class TomlFile {
             Files.createDirectories(path.getParent());
             Files.writeString(path, text);
         } catch (IOException e) {
-            throw new ConfigException("Could not write " + path + ": " + e, e);
+            throw new ConfigException("Cannot write " + path + ": " + e, e);
         }
     }
 
@@ -58,7 +58,7 @@ final class TomlFile {
             Path backup = NumberedBackup.create(path);
             LOGGER.warn("{} was corrected. Its previous content is in {}", path, backup);
         } catch (IOException e) {
-            throw new ConfigException("Could not back up " + path + ": " + e, e);
+            throw new ConfigException("Cannot back up " + path + ": " + e, e);
         }
     }
 }
