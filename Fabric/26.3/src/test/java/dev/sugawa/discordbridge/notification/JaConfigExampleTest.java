@@ -1,0 +1,66 @@
+package dev.sugawa.discordbridge.notification;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.electronwill.nightconfig.core.Config;
+import com.electronwill.nightconfig.core.io.ParsingMode;
+import com.electronwill.nightconfig.toml.TomlFormat;
+import dev.sugawa.discordbridge.config.ConfigItem;
+import dev.sugawa.discordbridge.config.ConfigItems;
+import dev.sugawa.discordbridge.config.ConfigValues;
+import dev.sugawa.discordbridge.config.NotificationType;
+import dev.sugawa.discordbridge.discord.rest.DiscordTarget;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class JaConfigExampleTest {
+    private static final Path EXAMPLE = Path.of("../../docs/config/ja_jp.toml");
+
+    @Test
+    void exampleHasEveryItemInOrderAndValidJson() throws IOException {
+        Config toml = TomlFormat.newConfig(LinkedHashMap::new);
+        try (Reader reader = Files.newBufferedReader(EXAMPLE, StandardCharsets.UTF_8)) {
+            TomlFormat.instance().createParser().parse(reader, toml, ParsingMode.REPLACE);
+        }
+        assertEquals(paths(ConfigItems.all()), flatten(toml, new ArrayList<>(), new ArrayList<>()));
+        ConfigValues config = ConfigValues.read(path -> toml.get(path));
+        Map<String, String> variables = Map.of(
+                "displayName", "Steve",
+                "avatarUrl", "https://example.com/a.png",
+                "message", "hi",
+                "advancementTitle", "t",
+                "deathMessage", "d");
+        for (NotificationType type : NotificationType.values()) {
+            assertTrue(
+                    NotificationRenderer.render(config, type, new DiscordTarget("t", "1"), variables)
+                            .isPresent(),
+                    type.key());
+        }
+    }
+
+    private static List<List<String>> paths(List<ConfigItem<?>> items) {
+        return items.stream().map(ConfigItem::path).toList();
+    }
+
+    private static List<List<String>> flatten(Config table, List<String> prefix, List<List<String>> out) {
+        for (Config.Entry entry : table.entrySet()) {
+            List<String> path = new ArrayList<>(prefix);
+            path.add(entry.getKey());
+            if (entry.getValue() instanceof Config child) {
+                flatten(child, path, out);
+            } else {
+                out.add(path);
+            }
+        }
+        return out;
+    }
+}

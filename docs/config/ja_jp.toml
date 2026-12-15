@@ -1,0 +1,123 @@
+[minecraft]
+language = "ja-JP" # Discordに通知するメッセージの言語 (例: `en-US`, `ja-JP`)
+op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop権限のレベル (1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
+
+  [minecraft.player_join]
+  # サーバーに参加したときの通知
+  enabled = true # 通知するか
+  json = '''
+  {
+    "embeds": [{
+      "author": {
+        "name": "${displayName} がサーバーに参加しました！",
+        "icon_url": "${avatarUrl}"
+      },
+      "color": 3270169
+    }]
+  }
+  '''
+
+  [minecraft.player_leave]
+  # サーバーから退出したときの通知
+  enabled = true # 通知するか
+  json = '''
+  {
+    "embeds": [{
+      "author": {
+        "name": "${displayName} がサーバーから退出しました！",
+        "icon_url": "${avatarUrl}"
+      },
+      "color": 15476519
+    }]
+  }
+  '''
+
+  [minecraft.chat]
+  # チャットメッセージの通知
+  enabled = true # 通知するか
+  json = '''
+  {
+    "embeds": [{
+      "author": {
+        "name": "${displayName} さん",
+        "icon_url": "${avatarUrl}"
+      },
+      "description": "${message}"
+    }]
+  }
+  '''
+
+  [minecraft.advancement]
+  # 進捗を達成したときの通知
+  enabled = true # 通知するか
+  json = '''
+  {
+    "embeds": [{
+      "author": {
+        "name": "${displayName} が進捗「${advancementTitle}」を達成しました！",
+        "icon_url": "${avatarUrl}"
+      },
+      "color": 16116070
+    }]
+  }
+  '''
+
+  [minecraft.death]
+    # 死亡したときの通知
+    enabled = true # 通知するか
+    json = '''
+    {
+      "embeds": [{
+        "author": {
+          "name": "${deathMessage}",
+          "icon_url": "${avatarUrl}"
+        },
+        "color": 0
+      }]
+    }
+    '''
+
+  [minecraft.server_start]
+    # サーバーが起動したときの通知
+    enabled = true # 通知するか
+    json = '''
+    {
+      "embeds": [{
+        "title": "サーバーが起動しました！ :white_check_mark:",
+        "color": 3270169
+      }]
+    }
+    '''
+
+  [minecraft.server_stop]
+    # サーバーが停止したときの通知
+    enabled = true # 通知するか
+    json = '''
+    {
+      "embeds": [{
+        "title": "サーバーが停止しました！ :x:",
+        "color": 15476519
+      }]
+    }
+    '''
+
+  [minecraft.botreload]
+    # DiscordBridgeの設定を再読み込みしたり,DiscordのBotのトークンを設定したときの通知
+    enabled = true # 通知するか
+    json = '''
+    {
+      "embeds": [{
+        "title": "DiscordBridgeの設定を再読み込みしました！ :repeat:",
+        "color": 0
+      }]
+    }
+    '''
+
+[discord]
+bot_token = "" # DiscordのBotのトークン
+channel_id = "" # Discordの通知先のチャンネルID
+ignore_bot = true # DiscordのBotのメッセージを無視するか
+
+  [discord.chat]
+  enabled = true # 通知するか
+  format = "<${displayName}> ${message}" # Minecraftに送るチャットのフォーマット
