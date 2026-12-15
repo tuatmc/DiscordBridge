@@ -45,6 +45,7 @@ mise run test
 
 - バージョンで違うコードは小さいクラスに分け,中身が同じバージョンがあってもそれぞれに置く
   - mixinは,引数の型や数が違うものだけを各バージョンに置く
+- mixinのクラスは`dev.sugawa.discordbridge.mixin`に置く. 設定ファイル (`discordbridge.mixins.json`) はビルド時に作るので書かない
 - 上の共有のディレクトリの読み込みなど,ランタイムに共通のビルドの設定は`gradle/mod.gradle.kts`に置く
 - 共有するコードはJava 21の構文で書く
 - 共有するコードのテストは,重複して実行しないように`Fabric/26.3`だけに置く
