@@ -69,6 +69,7 @@ mise run test
 | .. | 1.21.1 | 予定 |
 
 - Fabric版はFabric APIが必要
+- サーバー専用のModで,クライアントに入れる必要はない
 
 ## CI/CD
 
@@ -98,13 +99,13 @@ mise run test
 
 - coreはConfigのファイルを読み込まない
   - coreにConfig管理クラスがあり,各ランタイムのコードがConfigプロバイダーを渡す
-  - coreはConfigプロバイダーを通して値を取得する
+  - coreはConfigプロバイダーを通して値の取得,保存,再読み込みをする
 - Forge,NeoForge
   - それぞれの標準のConfig機能でConfigプロバイダーを実装する
   - NeoForgeでは,サーバの設定をプレイヤーに送らないように,サーバ用の種類 (`SERVER`.26.3では`SYNCED`) を使わない
-  - NeoForgeでは,tomlとして読めないファイルと動作中に編集されたファイルを標準の機能に作り直させず,起動時に読んだ値を使い続ける
+  - NeoForgeでは,tomlとして読めないファイルと動作中に編集されたファイルを標準の機能に作り直させず,コマンドか`reload`で読み直すまで前の値を使い続ける
   - NeoForgeでは,欠けた項目などを補うときに,未知の項目と利用者が書いたコメントは消える.元のファイルは`.bak`に残る
-  - Forgeでは,標準のConfigの定義 (`ForgeConfigSpec`) でファイルを1回だけ読み,Forgeの管理には登録しない
+  - Forgeでは,標準のConfigの定義 (`ForgeConfigSpec`) でファイルを起動時とコマンドの実行時だけ読み,Forgeの管理には登録しない
     - 登録すると,動作中の編集で読み直されて書き換わり,停止時にも書き戻される.参加先のサーバにも値を変えられる
     - 欠けた項目などを補う動作はNeoForgeと同じで,元のファイルは`.bak`に残る
 - Fabric
@@ -115,33 +116,71 @@ mise run test
   - NeoForgeの標準は置き換えて書くので,登録の前に`ModConfigSpec`で直して書き,標準には直させない
   - `.bak`はForge系の標準と同じ名前で作る.NeoForgeの標準のバックアップは,Modが先に補うと動かず,privateで呼べないので自前で作る.Fabricは作らない
 - どのランタイムでも,tomlとして読めないファイルは書き換えない
-  - サーバは,理由と対処を表示してDiscordBridgeを始めない.Minecraftは動き続ける
-  - クライアントは,エラーをログに出してデフォルトの値を使う
+  - 起動時は,理由と対処を表示してDiscordBridgeを始めない.Minecraftは動き続ける.ファイルを直して`reload`すれば始まる
+  - コマンドの実行時は,何も変えずにエラーを表示し,前の値を使い続ける
+- 値を変えるコマンドは,保存の直前にファイルを読み直し,対象の項目だけを変えて書く
+  - 手で編集した内容を消さないため.読み直したほかの値も反映する
+- 書き戻すときに項目の順序を変えない
+  - Night Configは標準では順序を保たないので,`TomlFormat.newConfig(LinkedHashMap::new)`で作ったConfigに読み込む
 
 ### 多言語
 
 - 専用サーバーのjarには英語の言語ファイルしかないので,死亡メッセージや進捗名の翻訳はDiscordBridgeが持つ
-- バニラの翻訳は,各バージョンのバニラのアセットの `language` の言語ファイルを初回起動時にMojangの配布元から取得して保存する
-  - 取得できなければ en_us を使う
-  - キャッシュをし, 起動時にキャッシュがあればそれを使う
+- バニラの翻訳は,各バージョンのバニラのアセットの `language` の言語ファイルを,起動時と`language`が変わったときにMojangの配布元から取得して保存する
+  - 取得が終わるまでと,取得できないときは en_us を使う
+  - キャッシュをし, キャッシュがあれば取得せずにそれを使う
+  - キャッシュはMinecraftのバージョンごとに分ける
   - `en_us.json`はサーバーのjarにあるので取得しない
-- Modのアイテムなどの翻訳は,それぞれのModのjarにある`assets/<modid>/lang/`から読み込む
+- Modのアイテムなどの翻訳は,それぞれのModのjarにある`assets/*/lang/`から読み込む
+  - フォルダ名はmodidと同じとは限らず,1つのjarに複数あることもある
   - jarの読み込みはランタイムに触れるので各ランタイムに置き,読み込んだ翻訳をcoreに渡す
 - 翻訳が見つからないキーはen_usで表示する
 - Minecraftの言語は差し替えず,Discordに送る文字列だけをこの翻訳で組み立てる
+- `language`の値は,ファイル名に合わせて変換する (例: `ja-JP`は`ja_jp`)
+- DiscordBridgeの通知の文は,`config`を直接書き換える
+- 死亡の通知は,Minecraftの死亡メッセージ (`${deathMessage}`) をそのまま使う
+- サーバのコンソールに出すエラーメッセージの言語は動かすサーバの言語に合わせる.サーバの言語がわからないときは英語で出す
+
+### Discord
+
+- APIを直接叩く.ライブラリは使わない
+  - APIバージョンは v10 を使用
+  - https://docs.discord.com/developers/reference
+- 送信はREST API,受信はGatewayで行う
+- `bot_token`か`channel_id`が空なら接続せず,設定の方法をログに出す
+
+#### 接続
+
+- Intentは`GUILDS`,`GUILD_MESSAGES`,`MESSAGE_CONTENT`を使う
+  - `GUILDS`はチャンネル名などの取得に使う
+  - `MESSAGE_CONTENT`は,利用者がDiscordのDeveloper Portalで有効にする
+- 接続が切れたら再開 (Resume) し,できなければ間隔を延ばしながら接続し直す
+- トークンの誤り (4004) やIntentの未許可 (4014) など,Discordが再接続しないよう定めている切断では接続し直さず,理由と対処をログに出す
+
+#### 送信
+
+- 順番を保って1件ずつ送る
+- 429を受けたら,`Retry-After`の時間だけ待って送り直す
+- 送信待ちは100件までにし,あふれたら古いものから捨ててログに出す
+- サーバーが停止するときは,停止の通知を即座に送る
+- `allowed_mentions`の`parse`を空にし,Minecraftのチャットからメンションさせない
+- アイコンはhttps://api.mcheads.org/で取得
+- 通知する進捗は announce_to_chat が有効なものだけにする
+
+#### 受信
+
+- `channel_id`のチャンネルのメッセージだけをMinecraftに送る
+- 自分が送ったメッセージは,`ignore_bot`に関わらず無視する
+- Discordのサーバ名,チャンネル名,ユーザ名がメッセージに含まれていればIDを送らず表示名にフォーマットする
+- 添付ファイルは`[ファイル名]`の形でファイル名だけをMinecraftのチャットに送り,URLをファイル名の部分に埋め込む
+- 改行は空白に置き換え,256文字を超えた分は`…`で省略する
+- `§`は装飾として解釈されるので取り除く
 
 ### その他
 
 - Player名は DisplayName で取得する
-- DiscordにはAPIを直接叩く.ライブラリは使わない
-  - APIバージョンは v10 を使用
-  - https://docs.discord.com/developers/reference
 - スレッド処理でメインスレッドを止めないようにする
-- 自分が送ったメッセージは無視する
-- Discordに送るときは`allowed_mentions`の`parse`を空にし,Minecraftのチャットからメンションさせない
-- アイコンはhttps://api.mcheads.org/で取得
-- Discordに通知する進捗は announce_to_chat が有効なものだけにする
-- Discordのサーバ名,チャンネル名,ユーザ名がメッセージに含まれていればIDを送らず表示名にフォーマットする
+  - Discordとの通信と言語ファイルの取得は別のスレッドで行い,Minecraftの操作はメインスレッドで行う
 - 文字列置換例
   - Discordに送る`json`には`expandJson`,Minecraftに送る`format`には`expand`を使う
 ```java
@@ -208,11 +247,14 @@ private static boolean isAlnum(char c) {
 }
 ```
 
-## Config (default)
+## Config (日本語例)
+
+- デフォルトは英語のconfig
+- リポジトリで一部言語の例を示す
 
 ```toml
 [minecraft]
-language = "en-US" # Discordに通知するメッセージの言語
+language = "en-US" # Discordに通知するメッセージの言語 (例: `en-US`, `ja-JP`)
 op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop権限のレベル (1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
 
   [minecraft.player_join]
@@ -285,7 +327,6 @@ op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop
           "name": "${deathMessage}",
           "icon_url": "${avatarUrl}"
         },
-        "description": "${deathMessage}",
         "color": 0
       }]
     }
@@ -342,6 +383,11 @@ ignore_bot = true # DiscordのBotのメッセージを無視するか
 
 - `help` と `get` 系以外はconfigの値を変更してconfigファイルにも反映する
 - `help` と `get` 系以外はbotreloadの通知を送る
+  - `bottoken remove` と `channel remove` は,通知を送ってから設定を消す
+- `bottoken` はサーバーのコンソール (RCONを含む) からだけ実行できる
+  - プレイヤーが打つと,クライアントの`command_history.txt`にトークンが残る
+  - 実行元にエンティティがなく,権限レベルが4のときだけ許可する
+  - トークンは,コマンドの結果にもログにも出さない
 - `reload` は手動でconfigファイルを編集したときに使う
 
 ### 一覧
