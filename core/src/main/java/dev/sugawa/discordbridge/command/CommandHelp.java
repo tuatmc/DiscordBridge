@@ -7,6 +7,13 @@ import java.util.List;
 
 /** コマンドの一覧と使い方の文. */
 final class CommandHelp {
+    /** プレイヤーにbottokenを許す方法. */
+    static final String HOW_TO_ALLOW_PLAYERS =
+            "To allow it, edit config/discordbridge-server.toml, set allow_player_setup_bot_token = true"
+                    + " under [minecraft], then run \"discordbridge reload\".";
+
+    private static final String PLAYERS_NEED_SETTING = " (players need allow_player_setup_bot_token = true)";
+
     private static final List<Topic> TOPICS = List.of(
             new Topic(
                     "help",
@@ -23,9 +30,12 @@ final class CommandHelp {
             new Topic(
                     "bottoken",
                     List.of(
-                            new Usage("bottoken set <token>", "Set the Discord bot token"),
-                            new Usage("bottoken remove", "Remove the Discord bot token")),
-                    List.of("These commands can only be run from the server console or RCON.")),
+                            new Usage("bottoken set <token>", "Set the Discord bot token" + PLAYERS_NEED_SETTING),
+                            new Usage("bottoken remove", "Remove the Discord bot token" + PLAYERS_NEED_SETTING)),
+                    List.of(
+                            "The server console and RCON can always run these commands. Players cannot by default.",
+                            HOW_TO_ALLOW_PLAYERS,
+                            "A token typed in the game stays in command_history.txt on the player's PC.")),
             new Topic(
                     "channel",
                     List.of(

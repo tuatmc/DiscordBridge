@@ -15,22 +15,27 @@ import dev.sugawa.discordbridge.command.CommandResult;
 import dev.sugawa.discordbridge.command.CommandService;
 import dev.sugawa.discordbridge.minecraft.version.PermissionLevels;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.server.level.ServerPlayer;
 
 /** discordbridgeコマンドの登録. */
 public final class BridgeCommands {
+    private static final String BOT_TOKEN = "bottoken";
     private static final int OWNER_LEVEL = 4;
 
     private final CommandService commands;
     private final CommandRunner normal;
-    private final CommandRunner consoleOnly;
+    private final CommandRunner botTokenUsers;
 
     private BridgeCommands(CommandService commands) {
         this.commands = commands;
         this.normal = new CommandRunner(this::isPermitted);
-        this.consoleOnly = new CommandRunner(this::isConsole);
+        this.botTokenUsers = new CommandRunner(
+                source -> isConsole(source) || isPermittedPlayer(source),
+                source -> isConsole(source) ? Optional.empty() : commands.botTokenRefusalForPlayers());
     }
 
     /** コマンドを登録する. */
@@ -40,15 +45,17 @@ public final class BridgeCommands {
     }
 
     private void showUsageForUnexpectedInput(CommandNode<CommandSourceStack> root) {
-        UnexpectedInput unexpectedInput = new UnexpectedInput(consoleOnly::allows);
-        root.getChildren()
-                .forEach(
-                        branch -> unexpectedInput.catchUnder(branch, showUsage(() -> commands.help(branch.getName()))));
-        unexpectedInput.catchDirectlyUnder(root, showUsage(commands::help));
+        UnexpectedInput unexpectedInput = new UnexpectedInput(botTokenUsers::allows);
+        root.getChildren().forEach(branch -> unexpectedInput.catchUnder(branch, showUsageOf(branch.getName())));
+        unexpectedInput.catchDirectlyUnder(root, showUsage(normal, commands::help));
     }
 
-    private Command<CommandSourceStack> showUsage(Supplier<CommandResult> usage) {
-        return normal.run(context -> new CommandResult(false, usage.get().lines()));
+    private Command<CommandSourceStack> showUsageOf(String name) {
+        return showUsage(name.equals(BOT_TOKEN) ? botTokenUsers : normal, () -> commands.help(name));
+    }
+
+    private static Command<CommandSourceStack> showUsage(CommandRunner users, Supplier<CommandResult> usage) {
+        return users.run(context -> new CommandResult(false, usage.get().lines()));
     }
 
     private boolean isPermitted(CommandSourceStack source) {
@@ -57,6 +64,10 @@ public final class BridgeCommands {
 
     private boolean isConsole(CommandSourceStack source) {
         return source.getEntity() == null && PermissionLevels.has(source, OWNER_LEVEL);
+    }
+
+    private boolean isPermittedPlayer(CommandSourceStack source) {
+        return source.getEntity() instanceof ServerPlayer && isPermitted(source);
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> root() {
@@ -85,12 +96,14 @@ public final class BridgeCommands {
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> botToken() {
-        return literal("bottoken")
-                .requires(consoleOnly::allows)
+        return literal(BOT_TOKEN)
+                .requires(botTokenUsers::allows)
+                .executes(showUsageOf(BOT_TOKEN))
                 .then(literal("set")
+                        .executes(showUsageOf(BOT_TOKEN))
                         .then(text("token")
-                                .executes(consoleOnly.run(context -> commands.setBotToken(read(context, "token"))))))
-                .then(literal("remove").executes(consoleOnly.run(context -> commands.removeBotToken())));
+                                .executes(botTokenUsers.run(context -> commands.setBotToken(read(context, "token"))))))
+                .then(literal("remove").executes(botTokenUsers.run(context -> commands.removeBotToken())));
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> channel() {

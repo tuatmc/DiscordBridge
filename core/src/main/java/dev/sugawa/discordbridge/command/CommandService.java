@@ -1,11 +1,15 @@
 package dev.sugawa.discordbridge.command;
 
 import java.util.List;
+import java.util.Optional;
 
 /** discordbridgeコマンドの処理. */
 public interface CommandService {
     /** 実行に要る権限レベル. Configを読む前は3. */
     int requiredLevel();
+
+    /** プレイヤーにbottokenを許さないときに表示する結果. 許すなら空. Configを読む前は許さない. */
+    Optional<CommandResult> botTokenRefusalForPlayers();
 
     /** help で説明できるコマンドの名前. */
     List<String> helpTopics();

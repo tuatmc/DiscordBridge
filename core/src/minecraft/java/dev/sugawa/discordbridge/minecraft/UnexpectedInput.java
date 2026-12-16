@@ -11,7 +11,7 @@ import net.minecraft.commands.Commands;
 
 /**
  * コマンドの形に合わない入力の受け口.
- * Minecraftに任せると, 構文エラーが入力の一部 (トークンを含みうる) をコンソールのログとRCONの結果に出す.
+ * Minecraftに任せると, 構文エラーが入力の一部 (トークンを含みうる) をコンソールのログ, RCONの結果, プレイヤーの画面に出す.
  */
 final class UnexpectedInput {
     private final Predicate<CommandSourceStack> receiver;

@@ -10,7 +10,8 @@ enum FatalClose {
             4004,
             "the bot token is incorrect",
             "Copy the token from the Bot page of https://discord.com/developers/applications and run"
-                    + " \"discordbridge bottoken set <token>\" on the server console."),
+                    + " \"discordbridge bottoken set <token>\" on the server console,"
+                    + " or in the game if minecraft.allow_player_setup_bot_token is true."),
     /** シャードの誤り. */
     INVALID_SHARD(4010, "the shard is invalid", Remedies.REPORT),
     /** シャードが必要. */

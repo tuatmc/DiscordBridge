@@ -264,6 +264,7 @@ private static boolean isAlnum(char c) {
 [minecraft]
 language = "ja-JP" # Discordに通知するメッセージの言語 (例: `en-US`, `ja-JP`)
 op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop権限のレベル (1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
+allow_player_setup_bot_token = false # op_permissionを満たすプレイヤーが,コマンドでBotのトークンを設定,削除できるようにするか (trueにすると,プレイヤーのPCの`command_history.txt`にトークンが残る)
 
   [minecraft.player_join]
   # サーバーに参加したときの通知
@@ -392,10 +393,13 @@ ignore_bot = true # DiscordのBotのメッセージを無視するか
 - `help` と `get` 系以外はconfigの値を変更してconfigファイルにも反映する
 - `help` と `get` 系以外はbotreloadの通知を送る
   - `bottoken remove` と `channel remove` は,通知を送ってから設定を消す
-- `bottoken` はサーバーのコンソール (RCONを含む) からだけ実行できる
-  - プレイヤーが打つと,クライアントの`command_history.txt`にトークンが残る
-  - 実行元にエンティティがなく,権限レベルが4のときだけ許可する
+- `bottoken` はサーバーのコンソール (RCONを含む) からは常に実行でき,プレイヤーは`allow_player_setup_bot_token`が`true`のときだけ実行できる
+  - コンソールは,実行元にエンティティがなく,権限レベルが4のもの.コマンドブロックなど,コンソールでもプレイヤーでもない実行元には許可しない
+  - プレイヤーは,ほかのコマンドと同じく`op_permission`を満たす人だけ.`false`のときは,`true`にする方法をエラーで表示する
+  - `allow_player_setup_bot_token`はコマンドで変えられない.Configファイルを直接編集し,`reload`で反映する
+  - `false`がデフォルトなのは,プレイヤーが打つと,クライアントの`command_history.txt`にトークンが残るため
   - トークンは,コマンドの結果にもログにも出さない
+    - 打ち間違いのときにMinecraftの構文エラーが入力を表示しないように,使い方を表示する
 - `reload` は手動でconfigファイルを編集したときに使う
 - `help` で表示される言語はとりあえず英語
 

@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import dev.sugawa.discordbridge.command.CommandResult;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
@@ -20,13 +21,21 @@ final class CommandRunner {
             new CommandResult(false, List.of("The command failed unexpectedly. See the server log."));
 
     private final Predicate<CommandSourceStack> permission;
+    private final Function<CommandSourceStack, Optional<CommandResult>> refusal;
 
     /** 実行できる人の条件を受け取る. */
     CommandRunner(Predicate<CommandSourceStack> permission) {
-        this.permission = permission;
+        this(permission, source -> Optional.empty());
     }
 
-    /** 実行できるか. */
+    /** 実行できる人の条件と, その人にも断るときの結果を受け取る. */
+    CommandRunner(
+            Predicate<CommandSourceStack> permission, Function<CommandSourceStack, Optional<CommandResult>> refusal) {
+        this.permission = permission;
+        this.refusal = refusal;
+    }
+
+    /** 実行できる人か. 断る結果があってもコマンドは見える. */
     boolean allows(CommandSourceStack source) {
         return permission.test(source);
     }
@@ -42,8 +51,9 @@ final class CommandRunner {
     private CommandResult execute(
             CommandContext<CommandSourceStack> context,
             Function<CommandContext<CommandSourceStack>, CommandResult> action) {
+        CommandSourceStack source = context.getSource();
         try {
-            return allows(context.getSource()) ? action.apply(context) : DENIED;
+            return allows(source) ? refusal.apply(source).orElseGet(() -> action.apply(context)) : DENIED;
         } catch (Exception e) {
             LOGGER.error("A discordbridge command failed", withoutMessages(e));
             return CRASHED;
