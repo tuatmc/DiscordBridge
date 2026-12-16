@@ -1,6 +1,7 @@
 [minecraft]
 language = "ja-JP" # Discordに通知するメッセージの言語 (例: `en-US`, `ja-JP`)
 op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop権限のレベル (1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
+allow_player_setup_bot_token = false # op_permissionを満たすプレイヤーが,コマンドでBotのトークンを設定,削除できるようにするか (trueにすると,プレイヤーのPCの`command_history.txt`にトークンが残る)
 
   [minecraft.player_join]
   # サーバーに参加したときの通知

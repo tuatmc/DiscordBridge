@@ -12,6 +12,7 @@ import dev.sugawa.discordbridge.command.CommandService;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -31,7 +32,9 @@ class BridgeCommandsTest {
     private final CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
     private final List<String> calls = new ArrayList<>();
     private final List<String> shown = new ArrayList<>();
+    private final List<CommandSourceStack> players = new ArrayList<>();
     private int requiredLevel = 3;
+    private boolean playersAllowed;
     private RuntimeException failure;
 
     @BeforeAll
@@ -42,7 +45,7 @@ class BridgeCommandsTest {
 
     @BeforeEach
     void register() {
-        BridgeCommands.register(dispatcher, commandService());
+        BridgeCommands.register(dispatcher, commandService(), players::contains);
         dispatcher.register(Commands.literal("lowered")
                 .redirect(
                         dispatcher.getRoot(),
@@ -72,6 +75,31 @@ class BridgeCommandsTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"", " set", " set TOKEN", " remove", " TOKEN", " remove TOKEN"})
+    void refusesPlayersUnlessAllowed(String input) throws CommandSyntaxException {
+        assertEquals(0, execute("discordbridge bottoken" + input.replace("TOKEN", TOKEN), player()));
+        assertEquals(List.of("refused"), shown);
+        assertEquals(List.of(), calls);
+    }
+
+    @Test
+    void letsAllowedPlayersChangeTheToken() throws CommandSyntaxException {
+        playersAllowed = true;
+        assertEquals(1, execute("discordbridge bottoken set " + TOKEN, player()));
+        assertEquals(1, execute("discordbridge bottoken remove", player()));
+        assertEquals(List.of("setBotToken", "removeBotToken"), calls);
+    }
+
+    @Test
+    void neverLetsOthersUseBotToken() {
+        playersAllowed = true;
+        CommandSourceStack weakPlayer = player(LevelBasedPermissionSet.GAMEMASTER);
+        assertThrows(CommandSyntaxException.class, () -> execute("discordbridge bottoken remove", weakPlayer));
+        requiredLevel = 2;
+        assertThrows(CommandSyntaxException.class, () -> execute("discordbridge bottoken remove", gameMaster()));
+    }
+
+    @ParameterizedTest
     @ValueSource(
             strings = {
                 "bottoken TOKEN",
@@ -88,6 +116,16 @@ class BridgeCommandsTest {
         assertEquals(0, execute("discordbridge " + input.replace("TOKEN", TOKEN), console()));
         assertEquals(List.of("help"), calls);
         assertEquals(List.of("done"), shown);
+    }
+
+    @Test
+    void catchesUnexpectedInputOfPlayersOnlyUnderBotToken() throws CommandSyntaxException {
+        playersAllowed = true;
+        assertEquals(0, execute("discordbridge bottoken " + TOKEN, player()));
+        assertEquals(List.of("help"), calls);
+        for (String input : List.of("relaod", "reload x", "channel gte")) {
+            assertThrows(CommandSyntaxException.class, () -> execute("discordbridge " + input, player()));
+        }
     }
 
     @Test
@@ -118,11 +156,26 @@ class BridgeCommandsTest {
         return Commands.createCompilationContext(permissions).withSource(new RecordingSource());
     }
 
+    private CommandSourceStack player() {
+        return player(LevelBasedPermissionSet.ADMIN);
+    }
+
+    private CommandSourceStack player(LevelBasedPermissionSet permissions) {
+        CommandSourceStack player = source(permissions);
+        players.add(player);
+        return player;
+    }
+
     private CommandService commandService() {
         return (CommandService) Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class<?>[] {CommandService.class}, (proxy, method, arguments) -> {
                     if (method.getName().equals("requiredLevel")) {
                         return requiredLevel;
+                    }
+                    if (method.getName().equals("botTokenRefusalForPlayers")) {
+                        return playersAllowed
+                                ? Optional.empty()
+                                : Optional.of(new CommandResult(false, List.of("refused")));
                     }
                     if (failure != null) {
                         throw failure;

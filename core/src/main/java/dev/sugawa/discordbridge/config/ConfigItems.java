@@ -30,6 +30,13 @@ public final class ConfigItems {
                     + " (1: moderator, 2: gamemaster, 3: admin (default), 4: owner)",
             level -> level >= 1 && level <= 4);
 
+    /** プレイヤーにbottokenコマンドを許すか. コマンドでは変えられない. */
+    public static final ConfigItem<Boolean> ALLOW_PLAYER_SETUP_BOT_TOKEN = flag(
+            List.of(MINECRAFT, "allow_player_setup_bot_token"),
+            false,
+            "Whether players with op_permission can set and remove the Discord bot token with commands"
+                    + " (if true, the token they type stays in `command_history.txt` on their PC)");
+
     /** Botのトークン. */
     public static final ConfigItem<String> BOT_TOKEN = text(List.of(DISCORD, "bot_token"), "", "Discord bot token");
 
@@ -39,11 +46,11 @@ public final class ConfigItems {
 
     /** Botのメッセージを無視するか. */
     public static final ConfigItem<Boolean> IGNORE_BOT =
-            flag(List.of(DISCORD, "ignore_bot"), "Whether to ignore messages from Discord bots");
+            flag(List.of(DISCORD, "ignore_bot"), true, "Whether to ignore messages from Discord bots");
 
     /** DiscordのチャットをMinecraftに送るか. */
     public static final ConfigItem<Boolean> DISCORD_CHAT_ENABLED =
-            flag(List.of(DISCORD, CHAT, ENABLED), "Whether to send Discord messages to Minecraft");
+            flag(List.of(DISCORD, CHAT, ENABLED), true, "Whether to send Discord messages to Minecraft");
 
     /** Minecraftに送るチャットの書式. */
     public static final ConfigItem<String> DISCORD_CHAT_FORMAT = text(
@@ -52,7 +59,7 @@ public final class ConfigItems {
             "Format of the chat messages sent to Minecraft");
 
     private static final Map<NotificationType, ConfigItem<Boolean>> NOTIFICATION_ENABLED =
-            byType(type -> flag(List.of(MINECRAFT, type.key(), ENABLED), "Whether to send this notification"));
+            byType(type -> flag(List.of(MINECRAFT, type.key(), ENABLED), true, "Whether to send this notification"));
 
     private static final Map<NotificationType, ConfigItem<String>> NOTIFICATION_JSON =
             byType(type -> text(List.of(MINECRAFT, type.key(), "json"), NotificationDefaults.json(type), ""));
@@ -92,8 +99,8 @@ public final class ConfigItems {
         return new ConfigItem<>(path, String.class, defaultValue, comment, anyValue());
     }
 
-    private static ConfigItem<Boolean> flag(List<String> path, String comment) {
-        return new ConfigItem<>(path, Boolean.class, true, comment, anyValue());
+    private static ConfigItem<Boolean> flag(List<String> path, boolean defaultValue, String comment) {
+        return new ConfigItem<>(path, Boolean.class, defaultValue, comment, anyValue());
     }
 
     private static <T> Predicate<T> anyValue() {
@@ -109,7 +116,7 @@ public final class ConfigItems {
     }
 
     private static List<ConfigItem<?>> collectAll() {
-        List<ConfigItem<?>> items = new ArrayList<>(List.of(LANGUAGE, OP_PERMISSION));
+        List<ConfigItem<?>> items = new ArrayList<>(List.of(LANGUAGE, OP_PERMISSION, ALLOW_PLAYER_SETUP_BOT_TOKEN));
         for (NotificationType type : NotificationType.values()) {
             items.add(enabled(type));
             items.add(json(type));

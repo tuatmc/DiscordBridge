@@ -6,6 +6,7 @@ import dev.sugawa.discordbridge.config.ConfigItem;
 import dev.sugawa.discordbridge.config.ConfigItems;
 import dev.sugawa.discordbridge.config.ConfigValues;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 /** 入力を調べてBridgeControlを操作し, 結果を英語の文にする. */
@@ -24,6 +25,18 @@ public final class BridgeCommandService implements CommandService {
         return control.config()
                 .map(config -> config.get(ConfigItems.OP_PERMISSION))
                 .orElse(ConfigItems.OP_PERMISSION.defaultValue());
+    }
+
+    @Override
+    public Optional<CommandResult> botTokenRefusalForPlayers() {
+        boolean allowed = control.config()
+                .map(config -> config.get(ConfigItems.ALLOW_PLAYER_SETUP_BOT_TOKEN))
+                .orElse(ConfigItems.ALLOW_PLAYER_SETUP_BOT_TOKEN.defaultValue());
+        return allowed
+                ? Optional.empty()
+                : Optional.of(failure(
+                        "Players are not allowed to set or remove the Discord bot token on this server.",
+                        CommandHelp.HOW_TO_ALLOW_PLAYERS));
     }
 
     @Override

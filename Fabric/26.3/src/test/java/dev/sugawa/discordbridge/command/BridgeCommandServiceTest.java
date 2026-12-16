@@ -91,6 +91,19 @@ class BridgeCommandServiceTest {
     }
 
     @Test
+    void playersCanUseBotTokenOnlyWhenTheFileAllowsIt() {
+        String refusal = String.join(
+                "\n", commands.botTokenRefusalForPlayers().orElseThrow().lines());
+        assertTrue(refusal.contains("config/discordbridge-server.toml"));
+        assertTrue(refusal.contains("allow_player_setup_bot_token = true under [minecraft]"));
+        assertTrue(refusal.contains("discordbridge reload"));
+        control.file.put(ConfigItems.ALLOW_PLAYER_SETUP_BOT_TOKEN.path(), true);
+        assertTrue(commands.botTokenRefusalForPlayers().isEmpty());
+        control.loaded = false;
+        assertTrue(commands.botTokenRefusalForPlayers().isPresent());
+    }
+
+    @Test
     void brokenFileKeepsPreviousSettings() {
         control.broken = true;
         for (CommandResult result : changeEverything()) {

@@ -74,7 +74,8 @@ final class DiscordLink {
         StringBuilder advice = new StringBuilder();
         if (config.get(ConfigItems.BOT_TOKEN).isEmpty()) {
             advice.append(" discord.bot_token is empty: run \"discordbridge bottoken set <token>\""
-                    + " on the server console.");
+                    + " on the server console,"
+                    + " or in the game if minecraft.allow_player_setup_bot_token is true.");
         }
         if (config.get(ConfigItems.CHANNEL_ID).isEmpty()) {
             advice.append(" discord.channel_id is empty: run \"discordbridge channel set <channel_id>\".");
