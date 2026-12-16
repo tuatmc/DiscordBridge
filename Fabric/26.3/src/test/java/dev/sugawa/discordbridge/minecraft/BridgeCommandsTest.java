@@ -9,7 +9,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import dev.sugawa.discordbridge.command.CommandResult;
 import dev.sugawa.discordbridge.command.CommandService;
-import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,18 +19,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.pig.Pig;
-import net.minecraft.world.phys.Vec2;
-import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import sun.misc.Unsafe;
 
 class BridgeCommandsTest {
     private static final String TOKEN = "secret-token";
@@ -39,6 +32,7 @@ class BridgeCommandsTest {
     private final CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
     private final List<String> calls = new ArrayList<>();
     private final List<String> shown = new ArrayList<>();
+    private final List<CommandSourceStack> players = new ArrayList<>();
     private int requiredLevel = 3;
     private boolean playersAllowed;
     private RuntimeException failure;
@@ -51,7 +45,7 @@ class BridgeCommandsTest {
 
     @BeforeEach
     void register() {
-        BridgeCommands.register(dispatcher, commandService());
+        BridgeCommands.register(dispatcher, commandService(), players::contains);
         dispatcher.register(Commands.literal("lowered")
                 .redirect(
                         dispatcher.getRoot(),
@@ -82,14 +76,14 @@ class BridgeCommandsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", " set", " set TOKEN", " remove", " TOKEN", " remove TOKEN"})
-    void refusesPlayersUnlessAllowed(String input) throws Exception {
+    void refusesPlayersUnlessAllowed(String input) throws CommandSyntaxException {
         assertEquals(0, execute("discordbridge bottoken" + input.replace("TOKEN", TOKEN), player()));
         assertEquals(List.of("refused"), shown);
         assertEquals(List.of(), calls);
     }
 
     @Test
-    void letsAllowedPlayersChangeTheToken() throws Exception {
+    void letsAllowedPlayersChangeTheToken() throws CommandSyntaxException {
         playersAllowed = true;
         assertEquals(1, execute("discordbridge bottoken set " + TOKEN, player()));
         assertEquals(1, execute("discordbridge bottoken remove", player()));
@@ -97,16 +91,12 @@ class BridgeCommandsTest {
     }
 
     @Test
-    void neverLetsOthersUseBotToken() throws Exception {
+    void neverLetsOthersUseBotToken() {
         playersAllowed = true;
-        requiredLevel = 2;
-        List<CommandSourceStack> others = List.of(gameMaster(), entity(Pig.class, LevelBasedPermissionSet.OWNER));
-        for (CommandSourceStack other : others) {
-            assertThrows(CommandSyntaxException.class, () -> execute("discordbridge bottoken remove", other));
-        }
-        requiredLevel = 3;
-        CommandSourceStack weakPlayer = entity(ServerPlayer.class, LevelBasedPermissionSet.GAMEMASTER);
+        CommandSourceStack weakPlayer = player(LevelBasedPermissionSet.GAMEMASTER);
         assertThrows(CommandSyntaxException.class, () -> execute("discordbridge bottoken remove", weakPlayer));
+        requiredLevel = 2;
+        assertThrows(CommandSyntaxException.class, () -> execute("discordbridge bottoken remove", gameMaster()));
     }
 
     @ParameterizedTest
@@ -122,13 +112,20 @@ class BridgeCommandsTest {
                 "message chat TOKEN",
                 "message chat enable TOKEN"
             })
-    void showsOnlyTheUsageForUnexpectedInput(String input) throws Exception {
+    void showsOnlyTheUsageForUnexpectedInput(String input) throws CommandSyntaxException {
+        assertEquals(0, execute("discordbridge " + input.replace("TOKEN", TOKEN), console()));
+        assertEquals(List.of("help"), calls);
+        assertEquals(List.of("done"), shown);
+    }
+
+    @Test
+    void catchesUnexpectedInputOfPlayersOnlyUnderBotToken() throws CommandSyntaxException {
         playersAllowed = true;
-        for (CommandSourceStack source : List.of(console(), player())) {
-            assertEquals(0, execute("discordbridge " + input.replace("TOKEN", TOKEN), source));
+        assertEquals(0, execute("discordbridge bottoken " + TOKEN, player()));
+        assertEquals(List.of("help"), calls);
+        for (String input : List.of("relaod", "reload x", "channel gte")) {
+            assertThrows(CommandSyntaxException.class, () -> execute("discordbridge " + input, player()));
         }
-        assertEquals(List.of("help", "help"), calls);
-        assertEquals(List.of("done", "done"), shown);
     }
 
     @Test
@@ -159,16 +156,14 @@ class BridgeCommandsTest {
         return Commands.createCompilationContext(permissions).withSource(new RecordingSource());
     }
 
-    private CommandSourceStack player() throws ReflectiveOperationException {
-        return entity(ServerPlayer.class, LevelBasedPermissionSet.ADMIN);
+    private CommandSourceStack player() {
+        return player(LevelBasedPermissionSet.ADMIN);
     }
 
-    private CommandSourceStack entity(Class<? extends Entity> type, LevelBasedPermissionSet permissions)
-            throws ReflectiveOperationException {
-        Field unsafe = Unsafe.class.getDeclaredField("theUnsafe");
-        unsafe.setAccessible(true);
-        Entity entity = type.cast(((Unsafe) unsafe.get(null)).allocateInstance(type));
-        return new CommandSourceStack(new RecordingSource(), Vec3.ZERO, Vec2.ZERO, null, permissions, null, entity);
+    private CommandSourceStack player(LevelBasedPermissionSet permissions) {
+        CommandSourceStack player = source(permissions);
+        players.add(player);
+        return player;
     }
 
     private CommandService commandService() {

@@ -16,10 +16,10 @@ import dev.sugawa.discordbridge.command.CommandService;
 import dev.sugawa.discordbridge.minecraft.version.PermissionLevels;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.server.level.ServerPlayer;
 
 /** discordbridgeコマンドの登録. */
 public final class BridgeCommands {
@@ -30,28 +30,44 @@ public final class BridgeCommands {
     private final CommandRunner normal;
     private final CommandRunner botTokenUsers;
 
-    private BridgeCommands(CommandService commands) {
+    private BridgeCommands(CommandService commands, Predicate<CommandSourceStack> isPlayer) {
         this.commands = commands;
         this.normal = new CommandRunner(this::isPermitted);
         this.botTokenUsers = new CommandRunner(
-                source -> isConsole(source) || isPermittedPlayer(source),
+                source -> isConsole(source) || isPlayer.test(source) && isPermitted(source),
                 source -> isConsole(source) ? Optional.empty() : commands.botTokenRefusalForPlayers());
     }
 
     /** コマンドを登録する. */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandService commands) {
-        BridgeCommands bridgeCommands = new BridgeCommands(commands);
+        register(dispatcher, commands, CommandSourceStack::isPlayer);
+    }
+
+    /** プレイヤーかどうかの判定を変えて登録する. */
+    static void register(
+            CommandDispatcher<CommandSourceStack> dispatcher,
+            CommandService commands,
+            Predicate<CommandSourceStack> isPlayer) {
+        BridgeCommands bridgeCommands = new BridgeCommands(commands, isPlayer);
         bridgeCommands.showUsageForUnexpectedInput(dispatcher.register(bridgeCommands.root()));
     }
 
     private void showUsageForUnexpectedInput(CommandNode<CommandSourceStack> root) {
-        UnexpectedInput unexpectedInput = new UnexpectedInput(botTokenUsers::allows);
-        root.getChildren().forEach(branch -> unexpectedInput.catchUnder(branch, showUsageOf(branch.getName())));
-        unexpectedInput.catchDirectlyUnder(root, showUsage(normal, commands::help));
+        UnexpectedInput forBotTokenUsers = new UnexpectedInput(botTokenUsers::allows);
+        UnexpectedInput forConsole = new UnexpectedInput(BridgeCommands::isConsole);
+        for (CommandNode<CommandSourceStack> branch : root.getChildren()) {
+            String name = branch.getName();
+            if (name.equals(BOT_TOKEN)) {
+                forBotTokenUsers.catchUnder(branch, showBotTokenUsage());
+            } else {
+                forConsole.catchUnder(branch, showUsage(normal, () -> commands.help(name)));
+            }
+        }
+        forConsole.catchDirectlyUnder(root, showUsage(normal, commands::help));
     }
 
-    private Command<CommandSourceStack> showUsageOf(String name) {
-        return showUsage(name.equals(BOT_TOKEN) ? botTokenUsers : normal, () -> commands.help(name));
+    private Command<CommandSourceStack> showBotTokenUsage() {
+        return showUsage(botTokenUsers, () -> commands.help(BOT_TOKEN));
     }
 
     private static Command<CommandSourceStack> showUsage(CommandRunner users, Supplier<CommandResult> usage) {
@@ -62,12 +78,8 @@ public final class BridgeCommands {
         return PermissionLevels.has(source, commands.requiredLevel());
     }
 
-    private boolean isConsole(CommandSourceStack source) {
+    private static boolean isConsole(CommandSourceStack source) {
         return source.getEntity() == null && PermissionLevels.has(source, OWNER_LEVEL);
-    }
-
-    private boolean isPermittedPlayer(CommandSourceStack source) {
-        return source.getEntity() instanceof ServerPlayer && isPermitted(source);
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> root() {
@@ -98,9 +110,9 @@ public final class BridgeCommands {
     private LiteralArgumentBuilder<CommandSourceStack> botToken() {
         return literal(BOT_TOKEN)
                 .requires(botTokenUsers::allows)
-                .executes(showUsageOf(BOT_TOKEN))
+                .executes(showBotTokenUsage())
                 .then(literal("set")
-                        .executes(showUsageOf(BOT_TOKEN))
+                        .executes(showBotTokenUsage())
                         .then(text("token")
                                 .executes(botTokenUsers.run(context -> commands.setBotToken(read(context, "token"))))))
                 .then(literal("remove").executes(botTokenUsers.run(context -> commands.removeBotToken())));
