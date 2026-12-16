@@ -71,6 +71,7 @@ mise run test
 
 - Fabric版はFabric APIが必要
 - サーバー専用のModで,クライアントに入れる必要はない
+- NeoForge 26.2 / 26.1.2 のサーバーは,Fabric APIを入れたクライアントが参加すると落ちることがある. NeoForge側の問題で,このModが無くても起こる. Modなしのクライアントでは,30回試して落ちなかった (条件は [#19](https://github.com/tuatmc/DiscordBridge/issues/19#issuecomment-7750016118))
 
 ## CI/CD
 
