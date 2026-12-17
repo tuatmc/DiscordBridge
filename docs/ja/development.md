@@ -164,6 +164,22 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 - PRのマージはテストの`auto`が行う. GitHub Actionsの更新だけは`.github/`を変えるので,人がレビューしてマージする
 - 設定を変えたら`renovate-config-validator --strict`で確かめる
 
+### 新しいMinecraftのバージョン
+
+`.github/workflows/minecraft.yml`が6時間ごとに配布元を確かめ,`dev`へのPR (`minecraft/<バージョン>`) を作る. すぐ確かめるときは`gh workflow run minecraft.yml`
+
+- 足すのは,正式版のMinecraftにローダーが対応したランタイムだけ. 後から別のローダーが対応したら,マージ前ならPRを作り直し,マージ後なら新しいPRを作る
+- PRは一度に1つ,一番古いバージョンから
+- 変えるのは`gradle.properties`と[対応バージョン](#対応バージョン)の表だけで,`scripts/add_minecraft.py`が書く. `.min`はビルドに使うバージョンと同じ値. NeoForgeは正式版が無ければベータ版を使う
+- 通れば自動で`dev`に入る. 落ちたら同じブランチで直し,レビューしてマージする. 人のコミットがあるブランチは作り直さない
+- 対応しないバージョンは,PRをマージせずに閉じる. 戻すときはそのPRを開き直す
+- 配布元の応答がおかしいときは,何も変えずに失敗する. 続くときは`scripts/add_minecraft.py`を手元で動かして調べる
+
+`RELEASE_ENABLED`が`true`なら,公開済みのjarで足りなくなったときに`dev` → `main`のPRも作る. 見るのはモジュールの増減,`.min`,ベータ版から正式版への変化だけ (`scripts/modules.py release-diff origin/main origin/dev`)
+
+- テストは承認待ちになる. 「Approve workflows to run」を押し,通ったらマージする
+- 今は公開しないなら閉じる. 同じ題のPRはもう作らない
+
 ### リリース
 
 `main`にマージすると`.github/workflows/release.yml`が全モジュールをビルドし直し,起動を確かめてからReleasesに載せる. リポジトリ変数`RELEASE_ENABLED`が`true` (小文字) でなければ公開しない
@@ -181,7 +197,8 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 - タグは日付でなく番号で比べる. `v0.1.10`は`v0.1.9`より新しい. `v1.0.0-rc1`のように`v数.数.数`の形でないタグは無視する
 - 本文は`scripts/release.py notes <バージョン>`が作り,後ろにGitHubが作る変更の一覧が付く
 - 全てのjarを載せたdraftを作ってから公開する. 途中で落ちても,一部のjarだけのリリースは公開されない
-- 失敗したら実行をやり直す. 残ったdraftは作り直される
+- 失敗したら,失敗したジョブだけをやり直す (`gh run rerun <実行のID> --failed`). 全体をやり直すと,タグだけができていたときに「変更なし」になり,何も公開せずに成功する
+- 公開するバージョンと同じタグのdraftは作り直す. 人が作ったものでも消える
 - 試すときは`RELEASE_ENABLED`を設定せずに`gh workflow run release.yml`. 公開はせず,バージョンと本文が実行のまとめに出る. `true`のときに`main`で動かすと公開される
 
 ## ライセンス
