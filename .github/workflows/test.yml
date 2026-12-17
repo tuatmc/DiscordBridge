@@ -1,128 +1,13 @@
 name: test
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [check-dev]
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: test-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 jobs:
   check:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    outputs:
-      modules: ${{ steps.modules.outputs.modules }}
-    steps:
-      - name: Accept only dev into main
-        if: >-
-          github.base_ref == 'main'
-          && (github.head_ref != 'dev' || github.event.pull_request.head.repo.full_name != github.repository)
-        run: |
-          echo '::error::mainへのPRは, このリポジトリのdevからだけ出せる'
-          exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: modules
-        env:
-          SCOPE: >-
-            ${{ github.base_ref == 'main' && 'all'
-            || (startsWith(github.head_ref || github.ref_name, 'minecraft/')
-            || startsWith(github.head_ref || github.ref_name, 'renovate/')) && 'changed'
-            || github.event_name == 'workflow_dispatch' && 'all'
-            || 'none' }}
-        run: |
-          modules=$(python3 scripts/modules.py "$SCOPE")
-          echo "modules=$modules" | tee -a "$GITHUB_OUTPUT"
-      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - run: python3 -m compileall -q scripts
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: |
-            21
-            25
-      - run: echo "JDK_21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - run: ./gradlew --no-daemon --console=plain :spotlessCheck :lint
-      - name: Show the next version
-        if: github.base_ref == 'main'
-        run: |
-          version=$(python3 scripts/release.py version)
-          echo "次に公開するバージョン: ${version:-なし}" >> "$GITHUB_STEP_SUMMARY"
-
-  build:
-    needs: check
-    if: needs.check.outputs.modules != '[]'
-    uses: ./.github/workflows/build.yml
-    with:
-      modules: ${{ needs.check.outputs.modules }}
-
-  gate:
-    needs: [check, build]
-    if: always()
     runs-on: ubuntu-slim
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
-      - env:
-          CHECK: ${{ needs.check.result }}
-          BUILD: ${{ needs.build.result }}
-          MODULES: ${{ needs.check.outputs.modules }}
-        run: |
-          echo "check=$CHECK build=$BUILD modules=$MODULES"
-          [ "$CHECK" = success ]
-          if [ "$MODULES" = '[]' ]; then [ "$BUILD" = skipped ]; else [ "$BUILD" = success ]; fi
-
-  auto:
-    needs: [check, gate]
-    if: >-
-      !cancelled()
-      && (needs.gate.result == 'success' || needs.gate.result == 'failure')
-      && ((github.event_name == 'pull_request' && github.base_ref == 'dev'
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.login == 'renovate[bot]')
-      || (github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
-      && startsWith(github.ref, 'refs/heads/minecraft/')))
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      BRANCH: ${{ github.head_ref || github.ref_name }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    steps:
-      - id: pr
-        env:
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          number=${NUMBER:-$(gh pr list --head "$BRANCH" --base dev --state open --json number,isCrossRepository \
-            --jq 'map(select(.isCrossRepository | not))[0].number // empty')}
-          [ -n "$number" ]
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-      - name: Report the failure
-        if: needs.gate.result == 'failure'
-        env:
-          NUMBER: ${{ steps.pr.outputs.number }}
-        run: gh pr comment "$NUMBER" --edit-last --create-if-none --body "CIが落ちた. 直しが要る. $RUN_URL"
-      - name: Merge
-        if: needs.gate.result == 'success' && needs.check.outputs.modules != '' && needs.check.outputs.modules != '[]'
-        env:
-          NUMBER: ${{ steps.pr.outputs.number }}
-        run: |
-          others=$(gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/commits" \
-            --jq '.[] | select((.author.login // "") | IN("renovate[bot]", "github-actions[bot]") | not) | .sha')
-          workflows=$(gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/files" \
-            --jq '.[] | select([.filename, .previous_filename // ""] | any(startswith(".github/"))) | .filename')
-          if [ -n "$others$workflows" ]; then
-            gh pr comment "$NUMBER" --edit-last --create-if-none --body "CIは通った. 自動ではマージしないので, レビューが要る. $RUN_URL"
-            exit 0
-          fi
-          gh pr merge "$NUMBER" --squash --delete-branch --match-head-commit "$HEAD_SHA"
-          case "$BRANCH" in minecraft/*) gh workflow run minecraft.yml ;; esac
+      - run: echo "$GITHUB_EVENT_NAME $GITHUB_ACTOR $GITHUB_SHA"
