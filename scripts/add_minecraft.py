@@ -205,11 +205,15 @@ def minecraft_argument(text):
 def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip", nargs="*", default=[], type=minecraft_argument, help="足さないバージョン")
+    parser.add_argument("--release-pattern", action="store_true", help="Minecraftのバージョンの正規表現を出して終わる")
     return parser.parse_args()
 
 
 def main():
     arguments = parse_arguments()
+    if arguments.release_pattern:
+        print(RELEASE.pattern)
+        return
     try:
         addition = find_addition(set(arguments.skip))
         if addition:
