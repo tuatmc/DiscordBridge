@@ -19,6 +19,20 @@ mise run test
 - `mise run build`は, 指定がなければすべてをビルド
   - 指定するとそのバージョンだけをビルドし, ソースの整形と検査は行わない
 
+### miseなしでビルド
+
+- GradleはWrapper (`gradlew`, `gradlew.bat`) が入れるので, miseに入れなくてよい
+  - 版は`gradle/wrapper/gradle-wrapper.properties`に, 配布物のSHA-256とともに書く
+- JDK 25を`JAVA_HOME`に, JDK 21を環境変数`JDK_21`に指定すればよい
+
+```
+./gradlew build
+./gradlew :Fabric:26.3:assemble
+```
+
+- Windowsは`gradlew.bat`を使う
+- `mise run`のタスクは, 内部で`gradlew`を呼ぶ
+
 ## ディレクトリ
 
 - coreプログラムとそれぞれのランタイムのディレクトリがあり, 各ランタイムのディレクトリに各バージョンがある
