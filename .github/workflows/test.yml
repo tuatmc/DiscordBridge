@@ -111,18 +111,33 @@ jobs:
         env:
           NUMBER: ${{ steps.pr.outputs.number }}
         run: gh pr comment "$NUMBER" --edit-last --create-if-none --body "CIが落ちた. 直しが要る. $RUN_URL"
-      - name: Merge
+      - id: changes
+        name: Check that only the bot made the changes
         if: needs.gate.result == 'success' && needs.check.outputs.modules != '' && needs.check.outputs.modules != '[]'
         env:
           NUMBER: ${{ steps.pr.outputs.number }}
+          BOT_COMMIT: >-
+            ${{ github.event_name == 'pull_request'
+            && '.author.login == "renovate[bot]" and .committer.login == "web-flow" and .commit.verification.verified'
+            || '.author.login == "github-actions[bot]" and .committer.login == "github-actions[bot]"' }}
         run: |
-          others=$(gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/commits" \
-            --jq '.[] | select((.author.login // "") | IN("renovate[bot]", "github-actions[bot]") | not) | .sha')
+          total=$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq .commits)
+          bot=$(gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/commits" --jq ".[] | select($BOT_COMMIT) | .sha")
           workflows=$(gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/files" \
             --jq '.[] | select([.filename, .previous_filename // ""] | any(startswith(".github/"))) | .filename')
-          if [ -n "$others$workflows" ]; then
-            gh pr comment "$NUMBER" --edit-last --create-if-none --body "CIは通った. 自動ではマージしないので, レビューが要る. $RUN_URL"
-            exit 0
-          fi
+          if [ "$(wc -w <<< "$bot")" = "$total" ] && [ -z "$workflows" ]; then review=false; else review=true; fi
+          echo "review=$review" >> "$GITHUB_OUTPUT"
+      - name: Ask for a review
+        if: steps.changes.outputs.review == 'true'
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: >-
+          gh pr comment "$NUMBER" --edit-last --create-if-none
+          --body "CIは通った. 自動ではマージしないので, レビューが要る. $RUN_URL"
+      - name: Merge
+        if: steps.changes.outputs.review == 'false'
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
           gh pr merge "$NUMBER" --squash --delete-branch --match-head-commit "$HEAD_SHA"
           case "$BRANCH" in minecraft/*) gh workflow run minecraft.yml ;; esac

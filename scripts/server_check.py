@@ -13,12 +13,14 @@ from typing import NamedTuple
 
 from modules import ROOT, Module, ModuleError, all_modules, read_properties
 from server_install import Loader, install, write_settings
+from server_log import check_log
 from server_process import WINDOWS, CheckFailed, Console, running, wait_for_exit
 
 REPORTS = ROOT / "build" / "server-check"
 EULA = "https://aka.ms/MinecraftEULA"
 LOADER_VERSION = re.compile(r"[0-9][0-9A-Za-z.+-]*")
 MEMORY = "-Xmx2G"
+NOT_CONNECTED = "Not connected to Discord"
 START_SECONDS = 180
 COMMAND_SECONDS = 15
 STOP_SECONDS = 60
@@ -85,7 +87,7 @@ def find_java(properties):
 
 def check_console(console):
     console.wait_for("Done (", START_SECONDS)
-    console.wait_for("Not connected to Discord", COMMAND_SECONDS)
+    console.wait_for(NOT_CONNECTED, COMMAND_SECONDS)
     before_help = len(console.output())
     console.send("discordbridge help")
     console.wait_for("discordbridge reload", COMMAND_SECONDS, before_help)
@@ -101,6 +103,7 @@ def install_and_check(server, target, loader):
     log = server / "console.log"
     with running([target.java, MEMORY, *arguments, "nogui"], server, log) as process:
         check_console(Console(process, log))
+    check_log(log, NOT_CONNECTED)
 
 
 def keep_logs(server, report):
