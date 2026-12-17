@@ -2,6 +2,7 @@ package dev.sugawa.discordbridge.minecraft;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,6 +10,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import dev.sugawa.discordbridge.command.CommandResult;
 import dev.sugawa.discordbridge.command.CommandService;
+import dev.sugawa.discordbridge.minecraft.version.TextArguments;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +21,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
@@ -146,6 +149,12 @@ class BridgeCommandsTest {
     void hidesTheCatcherForTheConsoleWhilePlayersType() {
         assertTrue(type("discordbridge reload x").parseResults().getReader().canRead());
         assertFalse(type("discordbridge bottoken x").parseResults().getReader().canRead());
+    }
+
+    @Test
+    void isNotMergedWithTheArgumentsOfMinecraft() {
+        assertNotEquals(StringArgument.greedyString(), TextArguments.REST);
+        assertNotEquals(StringArgument.word(), TextArguments.WORD);
     }
 
     private List<String> suggestions(String input) {
