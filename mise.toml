@@ -7,6 +7,7 @@ JDK_21 = { value = "{{ tools.java[1].path }}", tools = true }
 [tasks.setup]
 description = "全バージョンのMinecraftと依存を用意する"
 run = "./gradlew classes testClasses"
+run_windows = "gradlew.bat classes testClasses"
 
 [tasks.client]
 description = "開発用のクライアントを起動する"
@@ -25,6 +26,7 @@ run_windows = 'gradlew.bat --console=plain ":%usage_target%:runServer"'
 [tasks.format]
 description = "ソースを整形する"
 run = "./gradlew spotlessApply"
+run_windows = "gradlew.bat spotlessApply"
 
 [tasks.build]
 description = "整形と検査をして全てビルドする. 指定すればそのバージョンだけをビルドする"
@@ -35,3 +37,4 @@ run_windows = 'if defined usage_target (gradlew.bat ":%usage_target%:assemble") 
 [tasks.test]
 description = "テストを実行する"
 run = "./gradlew test"
+run_windows = "gradlew.bat test"
