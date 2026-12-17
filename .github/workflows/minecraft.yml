@@ -30,8 +30,9 @@ jobs:
       - id: add
         name: Add a Minecraft version
         run: |
-          declined=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&base=dev&per_page=100" | jq -r '
-            add | map(select(.head.repo.full_name == env.GH_REPO and (.head.ref | test("^minecraft/[0-9]+([.][0-9]+)+$"))))
+          release=$(python3 scripts/add_minecraft.py --release-pattern)
+          declined=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&base=dev&per_page=100" | jq -r --arg release "$release" '
+            add | map(select(.head.repo.full_name == env.GH_REPO and (.head.ref | test("^minecraft/(" + $release + ")$"))))
             | group_by(.head.ref)[]
             | select(all(.state == "closed") and max_by(.number).merged_at == null)
             | .[0].head.ref | ltrimstr("minecraft/")')
@@ -45,18 +46,29 @@ jobs:
           BRANCH: minecraft/${{ steps.add.outputs.minecraft }}
         run: |
           skip() { echo "::notice::$BRANCH: $1"; exit 0; }
+          stuck() { echo "::warning::$BRANCH: $1. 残ったコミットを確かめ, 要るならPRを出してマージし, 要らなければブランチを消す. それまでこのバージョンは進まない"; exit 0; }
           number=$(gh api "repos/$GH_REPO/pulls?state=open&base=dev&head=${GH_REPO%/*}:$BRANCH" --jq '.[0].number // empty')
           head=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" || true)
-          if [ -n "$head" ]; then
+          merged=
+          if [ -n "$head" ] && [ -z "$number" ]; then
+            merged=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&base=dev&head=${GH_REPO%/*}:$BRANCH&per_page=100" \
+              | jq -r 'add | max_by(.number) | select(.merged_at != null) | .head.sha')
+          fi
+          if [ -n "$head" ] && [ "$merged" = "$head" ]; then
+            echo "::notice::$BRANCH: マージ済みのPRのまま残っているので上書きする"
+          elif [ -n "$head" ]; then
             emails=$(git log --format='%ae%n%ce' "origin/dev..$head" | sort -u)
-            if [ "${emails:-$BOT_EMAIL}" != "$BOT_EMAIL" ]; then skip '人のコミットがあるので触らない'; fi
+            if [ "${emails:-$BOT_EMAIL}" != "$BOT_EMAIL" ]; then
+              if [ -n "$number" ]; then skip '人のコミットがあるので触らない'; fi
+              stuck 'PRが無いのに人のコミットが残っているので触らない'
+            fi
           fi
           if [ -n "$number" ] && [ -n "$head" ]; then
             git add --intent-to-add Fabric Forge NeoForge
             found=$(git diff --name-only HEAD -- '*/gradle.properties')
             current=$(git diff --name-only "HEAD...$head" -- '*/gradle.properties')
             for file in $current; do
-              if [ ! -f "$file" ]; then skip "配布元の一覧から${file%/*}が消えたので触らない"; fi
+              if [ ! -f "$file" ]; then skip "配布元の一覧から${file%/*}が消えたので触らない. PRのブランチは消さずに, 一覧が戻るまで待つか手で直す"; fi
             done
             tests=$(gh api "repos/$GH_REPO/actions/workflows/test.yml/runs?event=workflow_dispatch&head_sha=$head" \
               --jq '.workflow_runs | map(select(.conclusion != "cancelled")) | length')
@@ -108,7 +120,7 @@ jobs:
           modules=$(python3 scripts/modules.py release-diff origin/main origin/dev)
           echo "$modules"
           if [ "$modules" = '[]' ]; then exit 0; fi
-          title=$(jq -r '"リリース: \(map(sub(":"; " ")) | join(", "))"[:250]' <<< "$modules")
+          title=$(jq -r '"リリース: \(map(sub(":"; " ")) | join(", "))"[:250] | sub(" +$"; "")' <<< "$modules")
           blocking=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&base=main&head=${GH_REPO%/*}:dev&per_page=100" \
             | jq --arg title "$title" 'add | map(select(.state == "open" or (.title == $title and .merged_at == null)) | .number)')
           if [ "$blocking" != '[]' ]; then
