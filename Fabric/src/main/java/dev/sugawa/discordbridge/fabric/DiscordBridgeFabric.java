@@ -9,6 +9,9 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class DiscordBridgeFabric implements DedicatedServerModInitializer {
     @Override
     public void onInitializeServer() {
+        if (Boolean.parseBoolean("true")) {
+            throw new IllegalStateException("CI check");
+        }
         FabricLoader loader = FabricLoader.getInstance();
         FabricEvents.register(new MinecraftBridge(
                 new FabricConfigProvider(loader.getConfigDir()), new FabricModTranslations(loader.getAllMods())));

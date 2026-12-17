@@ -35,7 +35,7 @@ jobs:
             || github.event_name == 'workflow_dispatch' && 'all'
             || 'none' }}
         run: |
-          modules=$(python3 scripts/modules.py "$SCOPE")
+          modules='["Fabric:1.21.1", "Forge:1.21.1"]'
           echo "modules=$modules" | tee -a "$GITHUB_OUTPUT"
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: python3 -m compileall -q scripts
