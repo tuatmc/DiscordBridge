@@ -48,13 +48,14 @@ final class CommandRunner {
         return context -> respond(context.getSource(), execute(context, action));
     }
 
+    /** ローダーのAPIが変わるとLinkageErrorになり, brigadierは捕まえないのでサーバーが落ちる. */
     private CommandResult execute(
             CommandContext<CommandSourceStack> context,
             Function<CommandContext<CommandSourceStack>, CommandResult> action) {
         CommandSourceStack source = context.getSource();
         try {
             return allows(source) ? refusal.apply(source).orElseGet(() -> action.apply(context)) : DENIED;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             LOGGER.error("A discordbridge command failed", withoutMessages(e));
             return CRASHED;
         }

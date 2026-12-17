@@ -43,7 +43,7 @@ class BridgeCommandsTest {
     private final List<CommandSourceStack> players = new ArrayList<>();
     private int requiredLevel = 3;
     private boolean playersAllowed;
-    private RuntimeException failure;
+    private Throwable failure;
     private Commands commands;
 
     @BeforeAll
@@ -84,6 +84,15 @@ class BridgeCommandsTest {
         assertEquals(0, execute("discordbridge bottoken set " + TOKEN, console()));
         assertEquals(1, shown.size());
         assertFalse(shown.getFirst().contains(TOKEN));
+    }
+
+    @Test
+    void keepsRunningWhenTheLoaderApiCannotBeLinked() throws CommandSyntaxException {
+        failure = new NoSuchMethodError("loader api " + TOKEN);
+        assertEquals(0, execute("discordbridge reload", console()));
+        assertEquals(List.of("The command failed unexpectedly. See the server log."), shown);
+        failure = null;
+        assertEquals(1, execute("discordbridge reload", console()));
     }
 
     @ParameterizedTest
