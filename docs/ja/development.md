@@ -63,7 +63,7 @@ mise run test
 - 上の共有のディレクトリの読み込みなど,ランタイムに共通のビルドの設定は`gradle/mod.gradle.kts`に置く
 - 共有するコードはJava 21の構文で書く
 - 共有するコードのテストは,重複して実行しないように`Fabric/26.3`だけに置く
-- 整形と検査は,ファイルがある`core`,ランタイム,バージョンのモジュールで1回だけ行う
+- 整形と検査は,ルートの`:spotlessCheck`と`:lint`がすべてのモジュールの`src`をまとめて見る
 - Minecraft,Fabric API,Fabric Loader,Forge,NeoForgeの版は`gradle/libs.versions.toml`にバージョンごとに書く
 
 ## 対応バージョン
