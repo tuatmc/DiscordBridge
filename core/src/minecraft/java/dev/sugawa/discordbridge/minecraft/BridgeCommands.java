@@ -9,17 +9,16 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.tree.CommandNode;
 import dev.sugawa.discordbridge.command.CommandResult;
 import dev.sugawa.discordbridge.command.CommandService;
+import dev.sugawa.discordbridge.minecraft.version.CommandRequirements;
 import dev.sugawa.discordbridge.minecraft.version.PermissionLevels;
-import java.util.List;
+import dev.sugawa.discordbridge.minecraft.version.TextArguments;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
 
 /** discordbridgeコマンドの登録. */
 public final class BridgeCommands {
@@ -40,7 +39,7 @@ public final class BridgeCommands {
 
     /** コマンドを登録する. */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandService commands) {
-        register(dispatcher, commands, CommandSourceStack::isPlayer);
+        register(dispatcher, commands, source -> source.isPlayer() && CommandRequirements.isEnteredByUser(source));
     }
 
     /** プレイヤーかどうかの判定を変えて登録する. */
@@ -53,8 +52,9 @@ public final class BridgeCommands {
     }
 
     private void showUsageForUnexpectedInput(CommandNode<CommandSourceStack> root) {
-        UnexpectedInput forBotTokenUsers = new UnexpectedInput(botTokenUsers::allows);
-        UnexpectedInput forConsole = new UnexpectedInput(BridgeCommands::isConsole);
+        UnexpectedInput forBotTokenUsers = new UnexpectedInput(visibleTo(botTokenUsers));
+        UnexpectedInput forConsole = new UnexpectedInput(
+                CommandRequirements.hiddenFromClients(BridgeCommands::isConsole, () -> OWNER_LEVEL));
         for (CommandNode<CommandSourceStack> branch : root.getChildren()) {
             String name = branch.getName();
             if (name.equals(BOT_TOKEN)) {
@@ -74,6 +74,10 @@ public final class BridgeCommands {
         return users.run(context -> new CommandResult(false, usage.get().lines()));
     }
 
+    private Predicate<CommandSourceStack> visibleTo(CommandRunner users) {
+        return CommandRequirements.of(users::allows, commands::requiredLevel);
+    }
+
     private boolean isPermitted(CommandSourceStack source) {
         return PermissionLevels.has(source, commands.requiredLevel());
     }
@@ -84,7 +88,7 @@ public final class BridgeCommands {
 
     private LiteralArgumentBuilder<CommandSourceStack> root() {
         return literal("discordbridge")
-                .requires(normal::allows)
+                .requires(visibleTo(normal))
                 .then(help())
                 .then(language())
                 .then(botToken())
@@ -97,7 +101,7 @@ public final class BridgeCommands {
         return literal("help")
                 .executes(normal.run(context -> commands.help()))
                 .then(text("command")
-                        .suggests(suggest(commands::helpTopics))
+                        .suggests(TextArguments.suggest(commands::helpTopics))
                         .executes(normal.run(context -> commands.help(read(context, "command")))));
     }
 
@@ -109,7 +113,7 @@ public final class BridgeCommands {
 
     private LiteralArgumentBuilder<CommandSourceStack> botToken() {
         return literal(BOT_TOKEN)
-                .requires(botTokenUsers::allows)
+                .requires(visibleTo(botTokenUsers))
                 .executes(showBotTokenUsage())
                 .then(literal("set")
                         .executes(showBotTokenUsage())
@@ -129,8 +133,8 @@ public final class BridgeCommands {
 
     private LiteralArgumentBuilder<CommandSourceStack> message() {
         return literal("message")
-                .then(argument("type", StringArgumentType.word())
-                        .suggests(suggest(commands::messageTypes))
+                .then(argument("type", TextArguments.WORD)
+                        .suggests(TextArguments.suggest(commands::messageTypes))
                         .executes(normal.run(context -> commands.getMessage(read(context, "type"))))
                         .then(toggle("enable", true))
                         .then(toggle("disable", false)));
@@ -141,14 +145,10 @@ public final class BridgeCommands {
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> text(String name) {
-        return argument(name, StringArgumentType.greedyString());
+        return argument(name, TextArguments.rest());
     }
 
     private static String read(CommandContext<CommandSourceStack> context, String name) {
         return StringArgumentType.getString(context, name);
-    }
-
-    private static SuggestionProvider<CommandSourceStack> suggest(Supplier<List<String>> candidates) {
-        return (context, builder) -> SharedSuggestionProvider.suggest(candidates.get(), builder);
     }
 }
