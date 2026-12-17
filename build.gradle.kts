@@ -1,38 +1,33 @@
-import com.diffplug.gradle.spotless.SpotlessExtension
-
 plugins {
-    alias(libs.plugins.spotless) apply false
+    base
+    checkstyle
+    alias(libs.plugins.spotless)
 }
 
-val palantirJavaFormat = libs.versions.palantir.java.format.get()
-val checkstyleVersion = libs.versions.checkstyle.get()
+val javaSources = files(subprojects.map { fileTree(it.projectDir.resolve("src")) { include("**/*.java") } })
+
+repositories.mavenCentral()
+
+spotless {
+    java {
+        target(javaSources)
+        palantirJavaFormat(libs.versions.palantir.java.format.get())
+        removeUnusedImports()
+    }
+}
+
+checkstyle {
+    toolVersion = libs.versions.checkstyle.get()
+    configFile = file("gradle/checkstyle.xml")
+    maxWarnings = 0
+}
+
+val lint = tasks.register<Checkstyle>("lint") {
+    source(javaSources)
+    classpath = files()
+}
+tasks.check { dependsOn(lint) }
 
 subprojects {
-    apply(plugin = "base")
-    apply(plugin = "checkstyle")
-    apply(plugin = "com.diffplug.spotless")
-
     repositories.mavenCentral()
-
-    extensions.configure<SpotlessExtension> {
-        java {
-            target("src/**/*.java")
-            palantirJavaFormat(palantirJavaFormat)
-            removeUnusedImports()
-        }
-    }
-
-    extensions.configure<CheckstyleExtension> {
-        toolVersion = checkstyleVersion
-        configFile = rootProject.file("gradle/checkstyle.xml")
-        maxWarnings = 0
-        sourceSets = emptyList()
-    }
-
-    val lint = tasks.register<Checkstyle>("lint") {
-        source("src")
-        include("**/*.java")
-        classpath = files()
-    }
-    tasks.named("check") { dependsOn(lint) }
 }
