@@ -34,7 +34,7 @@ final class UnexpectedInput {
         if (node.getChildren().stream().anyMatch(ArgumentCommandNode.class::isInstance)) {
             return;
         }
-        node.addChild(Commands.argument("unexpected", TextArguments.REST)
+        node.addChild(Commands.argument("unexpected", TextArguments.rest())
                 .requires(receiver)
                 .executes(response)
                 .build());
@@ -42,6 +42,6 @@ final class UnexpectedInput {
 
     private static boolean takesAllInput(CommandNode<CommandSourceStack> node) {
         return node instanceof ArgumentCommandNode<CommandSourceStack, ?> argument
-                && argument.getType() == TextArguments.REST;
+                && TextArguments.isRest(argument.getType());
     }
 }

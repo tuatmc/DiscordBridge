@@ -15,6 +15,8 @@ import net.minecraft.server.permissions.PermissionSet;
 
 /** コマンドが見える条件. 構文解析では実行元が分からないので, 権限だけで決める. usersかどうかは実行時に確かめる. */
 public final class CommandRequirements {
+    private static final int CONSOLE_LEVEL = 4;
+
     private CommandRequirements() {}
 
     /** usersにだけ見せる. levelはusersに要る権限レベル. */
@@ -27,6 +29,17 @@ public final class CommandRequirements {
             Predicate<CommandSourceStack> users, IntSupplier level) {
         return Commands.hasPermission(
                 new Check(permissions -> hasLevel(permissions, level) && isParsingForExecution()));
+    }
+
+    /** 人が打ったコマンドか. コマンドブロック, 看板, functionは, executeでプレイヤーを実行元にしても偽. */
+    public static boolean isEnteredByUser(CommandSourceStack source) {
+        return !source.isSilent() && (PermissionLevels.has(source, CONSOLE_LEVEL) || isSentByPlayer(source));
+    }
+
+    /** withSourceは, 返事の送り先が同じなら自分自身を返す. */
+    private static boolean isSentByPlayer(CommandSourceStack source) {
+        return source.getServer().getPlayerList().getPlayers().stream()
+                .anyMatch(player -> source.withSource(player.commandSource()) == source);
     }
 
     private static boolean hasLevel(PermissionSet permissions, IntSupplier level) {

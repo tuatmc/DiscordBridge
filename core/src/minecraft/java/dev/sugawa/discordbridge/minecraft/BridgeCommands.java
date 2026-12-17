@@ -39,7 +39,7 @@ public final class BridgeCommands {
 
     /** コマンドを登録する. */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandService commands) {
-        register(dispatcher, commands, CommandSourceStack::isPlayer);
+        register(dispatcher, commands, source -> source.isPlayer() && CommandRequirements.isEnteredByUser(source));
     }
 
     /** プレイヤーかどうかの判定を変えて登録する. */
@@ -145,7 +145,7 @@ public final class BridgeCommands {
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> text(String name) {
-        return argument(name, TextArguments.REST);
+        return argument(name, TextArguments.rest());
     }
 
     private static String read(CommandContext<CommandSourceStack> context, String name) {

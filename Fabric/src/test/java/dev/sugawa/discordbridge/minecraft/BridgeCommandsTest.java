@@ -8,9 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.tree.CommandNode;
 import dev.sugawa.discordbridge.command.CommandResult;
 import dev.sugawa.discordbridge.command.CommandService;
-import dev.sugawa.discordbridge.minecraft.version.TextArguments;
+import dev.sugawa.discordbridge.minecraft.version.CommandRequirements;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,11 +22,10 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.SuggestionBox;
-import net.minecraft.commands.arguments.SerializableArgument;
-import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.commands.HelpCommand;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -56,6 +56,7 @@ class BridgeCommandsTest {
     void register() {
         commands = new Commands(dispatcher -> {
             BridgeCommands.register(dispatcher, commandService(), players::contains);
+            HelpCommand.register(dispatcher);
             dispatcher.register(Commands.literal("lowered")
                     .redirect(
                             dispatcher.getRoot(),
@@ -152,11 +153,22 @@ class BridgeCommandsTest {
         assertFalse(type("discordbridge bottoken x").parseResults().getReader().canRead());
     }
 
+    /** ForgeとNeoForgeは, 等しい節を1つにまとめてクライアントに送る. */
     @Test
-    void isNotMergedWithTheHelpOfMinecraft() {
-        assertNotEquals(
-                StringArgument.Greedy.TYPE,
-                SerializableArgument.unwrapOrThrow(TextArguments.REST).type());
+    void hasNoNodesEqualToThoseOfOtherCommands() {
+        assertNotEquals(lastNode("help x"), lastNode("discordbridge help x"));
+        assertNotEquals(lastNode("discordbridge bottoken remove"), lastNode("discordbridge channel remove"));
+    }
+
+    @Test
+    void doesNotTreatFunctionsAsUsers() {
+        CommandSourceStack console = console();
+        assertTrue(CommandRequirements.isEnteredByUser(console));
+        assertFalse(CommandRequirements.isEnteredByUser(console.withSuppressedOutput()));
+    }
+
+    private CommandNode<SuggestionContext> lastNode(String input) {
+        return type(input).parseResults().getContext().getNodes().getLast().getNode();
     }
 
     private List<String> suggestions(String input) {
