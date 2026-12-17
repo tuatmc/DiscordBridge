@@ -19,7 +19,7 @@ class ServerAccessTest {
         assertEquals("§9<A>§r [a.png] [b.txt]", message.getString());
         assertEquals(
                 2,
-                message.toFlatList().stream()
+                message.getSiblings().stream()
                         .filter(part -> new ClickEvent.OpenUrl(url)
                                 .equals(part.getStyle().getClickEvent()))
                         .filter(part -> part.getString().startsWith("["))

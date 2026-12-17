@@ -3,8 +3,8 @@ package dev.sugawa.discordbridge.minecraft;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import dev.sugawa.discordbridge.command.CommandResult;
@@ -17,9 +17,14 @@ import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,13 +34,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 class BridgeCommandsTest {
     private static final String TOKEN = "secret-token";
 
-    private final CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
     private final List<String> calls = new ArrayList<>();
     private final List<String> shown = new ArrayList<>();
     private final List<CommandSourceStack> players = new ArrayList<>();
     private int requiredLevel = 3;
     private boolean playersAllowed;
     private RuntimeException failure;
+    private Commands commands;
 
     @BeforeAll
     static void bootstrapMinecraft() {
@@ -45,11 +50,13 @@ class BridgeCommandsTest {
 
     @BeforeEach
     void register() {
-        BridgeCommands.register(dispatcher, commandService(), players::contains);
-        dispatcher.register(Commands.literal("lowered")
-                .redirect(
-                        dispatcher.getRoot(),
-                        context -> context.getSource().withPermission(LevelBasedPermissionSet.GAMEMASTER)));
+        commands = new Commands(dispatcher -> {
+            BridgeCommands.register(dispatcher, commandService(), players::contains);
+            dispatcher.register(Commands.literal("lowered")
+                    .redirect(
+                            dispatcher.getRoot(),
+                            context -> context.getSource().withPermission(LevelBasedPermissionSet.GAMEMASTER)));
+        });
     }
 
     @Test
@@ -91,12 +98,13 @@ class BridgeCommandsTest {
     }
 
     @Test
-    void neverLetsOthersUseBotToken() {
+    void neverLetsOthersUseBotToken() throws CommandSyntaxException {
         playersAllowed = true;
         CommandSourceStack weakPlayer = player(LevelBasedPermissionSet.GAMEMASTER);
         assertThrows(CommandSyntaxException.class, () -> execute("discordbridge bottoken remove", weakPlayer));
         requiredLevel = 2;
-        assertThrows(CommandSyntaxException.class, () -> execute("discordbridge bottoken remove", gameMaster()));
+        assertEquals(0, execute("discordbridge bottoken remove", gameMaster()));
+        assertEquals(List.of(), calls);
     }
 
     @ParameterizedTest
@@ -134,14 +142,31 @@ class BridgeCommandsTest {
         assertEquals(List.of("set"), suggestions("discordbridge bottoken s"));
     }
 
+    @Test
+    void hidesTheCatcherForTheConsoleWhilePlayersType() {
+        assertTrue(type("discordbridge reload x").parseResults().getReader().canRead());
+        assertFalse(type("discordbridge bottoken x").parseResults().getReader().canRead());
+    }
+
     private List<String> suggestions(String input) {
-        return dispatcher.getCompletionSuggestions(dispatcher.parse(input, console())).join().getList().stream()
+        return type(input).computeSuggestions().join().getList().stream()
                 .map(Suggestion::getText)
                 .toList();
     }
 
+    /** 権限レベル4のプレイヤーが入力している途中の解析. */
+    private SuggestionBox.Result type(String input) {
+        return commands.suggestionBox().parse(input, (SuggestionContext) Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {SuggestionContext.class},
+                (proxy, method, arguments) -> LevelBasedPermissionSet.OWNER));
+    }
+
     private int execute(String command, CommandSourceStack source) throws CommandSyntaxException {
-        return dispatcher.execute(command, source);
+        return commands.parseBox()
+                .parse(command, new ParseContext.Simple(source.permissions(), null, null, null))
+                .unpack()
+                .executeAll(source, (context, success, result) -> {});
     }
 
     private CommandSourceStack console() {
@@ -153,7 +178,8 @@ class BridgeCommandsTest {
     }
 
     private CommandSourceStack source(LevelBasedPermissionSet permissions) {
-        return Commands.createCompilationContext(permissions).withSource(new RecordingSource());
+        return new CommandSourceStack(
+                new RecordingSource(), Vec3.ZERO, Vec2.ZERO, null, permissions, Component.literal("test"), null);
     }
 
     private CommandSourceStack player() {

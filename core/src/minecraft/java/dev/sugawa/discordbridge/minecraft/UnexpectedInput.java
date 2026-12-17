@@ -1,10 +1,9 @@
 package dev.sugawa.discordbridge.minecraft;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType.StringType;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
+import dev.sugawa.discordbridge.minecraft.version.TextArguments;
 import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -35,7 +34,7 @@ final class UnexpectedInput {
         if (node.getChildren().stream().anyMatch(ArgumentCommandNode.class::isInstance)) {
             return;
         }
-        node.addChild(Commands.argument("unexpected", StringArgumentType.greedyString())
+        node.addChild(Commands.argument("unexpected", TextArguments.REST)
                 .requires(receiver)
                 .executes(response)
                 .build());
@@ -43,7 +42,6 @@ final class UnexpectedInput {
 
     private static boolean takesAllInput(CommandNode<CommandSourceStack> node) {
         return node instanceof ArgumentCommandNode<CommandSourceStack, ?> argument
-                && argument.getType() instanceof StringArgumentType text
-                && text.getType() == StringType.GREEDY_PHRASE;
+                && argument.getType() == TextArguments.REST;
     }
 }
