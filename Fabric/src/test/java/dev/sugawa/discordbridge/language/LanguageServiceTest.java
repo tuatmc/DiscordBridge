@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import dev.sugawa.discordbridge.discord.incoming.ChatLine;
 import dev.sugawa.discordbridge.platform.MinecraftAccess;
+import dev.sugawa.discordbridge.platform.ModTranslations;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +51,18 @@ class LanguageServiceTest {
     void prefersSelectedLanguageThenMods() throws Exception {
         start("ja-JP");
         assertFinds(Map.of("both", "日本語", "mod", "Modの日本語", "english", "English", "englishMod", "Mod English"));
+    }
+
+    @Test
+    void usesVanillaTranslationsWhenModsCannotBeLinked() throws Exception {
+        AtomicInteger reads = new AtomicInteger();
+        service = newService(code -> {
+            reads.incrementAndGet();
+            throw new NoSuchMethodError("loader api");
+        });
+        start("ja_jp");
+        assertFinds(Map.of("both", "日本語", "english", "English"));
+        assertEquals(1, reads.get());
     }
 
     @Test
@@ -121,11 +135,12 @@ class LanguageServiceTest {
     }
 
     private LanguageService newService() {
+        return newService(code -> MODS.getOrDefault(code, Map.of()));
+    }
+
+    private LanguageService newService(ModTranslations mods) {
         return new LanguageService(
-                HttpClient.newHttpClient(),
-                code -> MODS.getOrDefault(code, Map.of()),
-                server.url("/manifest.json"),
-                server.url("/objects/"));
+                HttpClient.newHttpClient(), mods, server.url("/manifest.json"), server.url("/objects/"));
     }
 
     private void start(String language) throws InterruptedException {
