@@ -58,15 +58,15 @@ def read_entries(log):
 
 
 def check_log(log, expected_warning):
-    """必ず出る警告を見分けられなければ, ログの形が変わったとみなして失敗にする."""
+    """必ず出る警告を見分けられないときも失敗にする. 例外の出力が警告に割り込むことがあるので, エラーを先に見る."""
     entries = read_entries(log)
+    errors = [entry for entry in entries if entry.is_mod_error()]
+    if errors:
+        shown = "\n".join(entry.summary() for entry in errors[:SHOWN_ERRORS])
+        raise CheckFailed(f"{log.name} にDiscordBridgeのエラーが{len(errors)}件ある\n{shown}")
     if not any(e.is_from_mod() and e.level == "WARN" and expected_warning in e.text for e in entries):
         raise CheckFailed(
             f"{log.name} でDiscordBridgeの警告「{expected_warning}」を見分けられない. "
             "ログの形が変わったなら server_log.py の ENTRY と MOD_LOGGER を, "
             "Modの警告が変わったなら server_check.py の NOT_CONNECTED を直す"
         )
-    errors = [entry for entry in entries if entry.is_mod_error()]
-    if errors:
-        shown = "\n".join(entry.summary() for entry in errors[:SHOWN_ERRORS])
-        raise CheckFailed(f"{log.name} にDiscordBridgeのエラーが{len(errors)}件ある\n{shown}")
