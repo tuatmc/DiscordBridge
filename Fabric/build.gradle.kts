@@ -1,4 +1,5 @@
 import net.fabricmc.loom.api.LoomGradleExtensionAPI
+import org.apache.tools.ant.filters.ReplaceTokens
 
 plugins {
     alias(libs.plugins.fabric.loom) apply false
@@ -6,6 +7,7 @@ plugins {
 }
 
 val nightConfig = listOf(libs.night.config.core, libs.night.config.toml)
+val nightConfigVersion = libs.versions.night.config.get()
 val nightConfigLicenses = file("licenses")
 
 subprojects {
@@ -33,6 +35,11 @@ subprojects {
     }
 
     tasks.named<Jar>("jar") {
-        from(nightConfigLicenses) { into("licenses") }
+        val noticeTokens = mapOf("NIGHT_CONFIG_VERSION" to nightConfigVersion)
+        inputs.property("noticeTokens", noticeTokens)
+        from(nightConfigLicenses) {
+            into("licenses")
+            filesMatching("**/NOTICE.txt") { filter<ReplaceTokens>("tokens" to noticeTokens) }
+        }
     }
 }
