@@ -37,7 +37,7 @@ final class FabricEvents {
         PlayerEvents.DEATH.register(bridge::onDeath);
     }
 
-    /** /say と /me か. Fabric APIの版によっては, これらもCHAT_MESSAGEに来る. */
+    /** /say と /me か. Fabric APIのバージョンによっては, これらもCHAT_MESSAGEに来る. */
     private static boolean isBroadcastCommand(ChatType.Bound chatType) {
         return chatType.chatType().is(ChatType.SAY_COMMAND)
                 || chatType.chatType().is(ChatType.EMOTE_COMMAND);
