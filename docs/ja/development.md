@@ -110,12 +110,13 @@ mise run test
 | .. | 26.2 | 対応 |
 | .. | 26.1.2 | 対応 |
 | .. | 1.21.1 | 対応 |
-| NeoForge | 26.4 | 対応 (NeoForgeがベータ版) |
+| NeoForge | 26.4 | 対応 |
 | .. | 26.3 | 対応 |
 | .. | 26.2 | 対応 |
 | .. | 26.1.2 | 対応 |
 | .. | 1.21.1 | 対応 |
 
+- ローダーがベータ版のバージョンは,Releasesの表に書く
 - Fabric版はFabric APIが必要
 - サーバー専用のModで,クライアントに入れる必要はない
 - NeoForge 26.2 / 26.1.2 のサーバーは,Fabric APIを入れたクライアントが参加すると落ちることがある. NeoForge側の問題で,このModが無くても起こる. Modなしのクライアントでは,30回試して落ちなかった (条件は [#19](https://github.com/tuatmc/DiscordBridge/issues/19#issuecomment-7750016118))
