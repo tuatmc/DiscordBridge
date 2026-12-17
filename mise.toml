@@ -25,14 +25,14 @@ run_windows = 'gradlew.bat --console=plain ":%usage_target%:runServer"'
 
 [tasks.format]
 description = "ソースを整形する"
-run = "./gradlew spotlessApply"
-run_windows = "gradlew.bat spotlessApply"
+run = "./gradlew :spotlessApply"
+run_windows = "gradlew.bat :spotlessApply"
 
 [tasks.build]
 description = "整形と検査をして全てビルドする. 指定すればそのバージョンだけをビルドする"
 usage = 'arg "[target]" help="例: Fabric:26.3"'
-run = 'if [ -n "${usage_target:-}" ]; then ./gradlew ":${usage_target}:assemble"; else ./gradlew spotlessApply && ./gradlew build; fi'
-run_windows = 'if defined usage_target (gradlew.bat ":%usage_target%:assemble") else (gradlew.bat spotlessApply && gradlew.bat build)'
+run = 'if [ -n "${usage_target:-}" ]; then ./gradlew ":${usage_target}:assemble"; else ./gradlew :spotlessApply && ./gradlew build; fi'
+run_windows = 'if defined usage_target (gradlew.bat ":%usage_target%:assemble") else (gradlew.bat :spotlessApply && gradlew.bat build)'
 
 [tasks.test]
 description = "テストを実行する"

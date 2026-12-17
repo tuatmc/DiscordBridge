@@ -5,6 +5,7 @@ import subprocess
 from typing import NamedTuple
 from urllib.parse import quote
 
+from server_log import FABRIC_CONFIG
 from server_process import WINDOWS, CheckFailed, running, wait_for_exit
 
 FABRIC_META = "https://meta.fabricmc.net/v2/versions/loader"
@@ -37,7 +38,7 @@ def install(server, module, loader, java):
 
 def download(url, target):
     command = ["curl", "--silent", "--show-error", "--fail", "--location", "--proto", "=https"]
-    command += ["--retry", "3", "--max-time", str(DOWNLOAD_SECONDS), "--output", str(target), url]
+    command += ["--retry", "3", "--retry-all-errors", "--max-time", str(DOWNLOAD_SECONDS), "--output", str(target), url]
     if subprocess.run(command).returncode != 0:
         raise CheckFailed(f"取得できない: {url}")
 
@@ -46,7 +47,8 @@ def install_fabric(server, minecraft, loader):
     download(f"{FABRIC_META}/{minecraft}/{quote(loader.version)}/{FABRIC_INSTALLER}/server/jar", server / "server.jar")
     api = quote(loader.fabric_api)
     download(f"{FABRIC_API}/{api}/fabric-api-{api}.jar", server / "mods" / "fabric-api.jar")
-    return ["-jar", "server.jar"]
+    (server / "log4j2.xml").write_text(FABRIC_CONFIG)
+    return ["-Dlog4j2.configurationFile=log4j2.xml", "-jar", "server.jar"]
 
 
 def install_forge(server, runtime, loader, java):
