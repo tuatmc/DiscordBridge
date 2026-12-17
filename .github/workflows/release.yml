@@ -1,0 +1,129 @@
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+  queue: max
+defaults:
+  run:
+    shell: bash
+jobs:
+  plan:
+    if: vars.RELEASE_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      modules: ${{ steps.plan.outputs.modules }}
+    steps:
+      - name: Reject a switch that is not exactly true
+        if: vars.RELEASE_ENABLED == 'true'
+        env:
+          RELEASE_ENABLED: ${{ vars.RELEASE_ENABLED }}
+        run: |
+          if [ "$RELEASE_ENABLED" != true ]; then
+            echo '::error::RELEASE_ENABLEDは小文字のtrueと書く'
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 scripts/release.py version)
+          modules=$(python3 scripts/modules.py all)
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ "$head" != "$GITHUB_SHA" ]; then version=; fi
+          fi
+          printf 'version=%s\nmodules=%s\n' "$version" "$modules" | tee -a "$GITHUB_OUTPUT"
+      - name: Nothing to release
+        if: steps.plan.outputs.version == ''
+        run: echo '公開するものが無いか, mainが先に進んでいる' >> "$GITHUB_STEP_SUMMARY"
+      - name: Write the notes
+        if: steps.plan.outputs.version != ''
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          python3 scripts/release.py notes "$VERSION" > notes.md
+          { echo "# v$VERSION"; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.plan.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+          if-no-files-found: error
+          retention-days: 3
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    uses: ./.github/workflows/build.yml
+    with:
+      modules: ${{ needs.plan.outputs.modules }}
+      version: ${{ needs.plan.outputs.version }}
+
+  publish:
+    needs: [plan, build]
+    if: vars.RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: v${{ needs.plan.outputs.version }}
+      MODULES: ${{ needs.plan.outputs.modules }}
+    steps:
+      - id: head
+        run: |
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::notice::mainが先に進んだので, 後の実行に任せる'
+          fi
+      - if: steps.head.outputs.current == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: jar-*
+          path: jars
+          merge-multiple: true
+      - if: steps.head.outputs.current == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+      - name: Check the jars
+        if: steps.head.outputs.current == 'true'
+        run: |
+          jq -r '.[] | split(":") | "discordbridge-\(.[0] | ascii_downcase)-\(.[1])-\(env.VERSION).jar"' \
+            <<< "$MODULES" | sort > expected.txt
+          find jars -type f -printf '%P\n' | sort | diff expected.txt -
+      - name: Delete the old draft
+        if: steps.head.outputs.current == 'true'
+        run: |
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> view.log) \
+            || grep -qx 'release not found' view.log || { cat view.log; exit 1; }
+          case "$draft" in
+            true) gh release delete "$TAG" --yes ;;
+            false) echo "::error::$TAG は公開済み"; exit 1 ;;
+          esac
+      - name: Create a draft
+        if: steps.head.outputs.current == 'true'
+        run: |
+          gh release create "$TAG" jars/*.jar --draft --target "$GITHUB_SHA" --title "$TAG" \
+            --notes-file notes.md --generate-notes
+          gh release view "$TAG" --json assets --jq '.assets[] | select(.state == "uploaded") | .name' \
+            | sort | diff expected.txt -
+      - name: Publish
+        if: steps.head.outputs.current == 'true'
+        run: gh release edit "$TAG" --draft=false --latest
