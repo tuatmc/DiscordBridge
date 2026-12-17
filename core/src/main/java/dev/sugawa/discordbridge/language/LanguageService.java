@@ -32,6 +32,8 @@ public final class LanguageService {
     private long latestRequest;
     private Optional<String> activeCode = Optional.empty();
     private volatile Translations current = new Translations(Map.of(), Map.of());
+    /** ローダーのAPIにつながらなかった. 直らないので, 以後はModの翻訳を読まない. */
+    private volatile boolean modsUnlinkable;
 
     /** Mojangの配布元から取得する. */
     public LanguageService(HttpClient http, ModTranslations mods) {
@@ -136,11 +138,24 @@ public final class LanguageService {
 
     private Map<String, String> withMods(Map<String, String> vanillaTranslations, String code) {
         Map<String, String> merged = new HashMap<>(vanillaTranslations);
-        try {
-            merged.putAll(mods.load(code));
-        } catch (RuntimeException e) {
-            LOGGER.warn("Could not read the {} translations of the mods", code, e);
+        if (!modsUnlinkable) {
+            merged.putAll(readMods(code));
         }
         return Collections.unmodifiableMap(merged);
+    }
+
+    private Map<String, String> readMods(String code) {
+        try {
+            return mods.load(code);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Could not read the {} translations of the mods", code, e);
+        } catch (LinkageError e) {
+            modsUnlinkable = true;
+            LOGGER.error(
+                    "Could not read the translations of the mods; the loader API may have changed."
+                            + " Using only the Minecraft translations",
+                    e);
+        }
+        return Map.of();
     }
 }
