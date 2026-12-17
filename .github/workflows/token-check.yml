@@ -1,0 +1,51 @@
+name: token-check
+on:
+  pull_request:
+    branches: [dev]
+permissions:
+  contents: read
+jobs:
+  token:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+      - run: |
+          try() { echo "::group::$1"; shift; "$@" 2>&1; echo "exit=$?"; echo '::endgroup::'; }
+          set +e
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          try tools bash -c 'python3 --version; curl --version | head -1; gh --version | head -1; git --version; jq --version'
+          git switch -q -c minecraft/push-check
+          echo check > docs/push-check.md
+          git add docs/push-check.md
+          git commit -q -m 'push-check (#82)'
+          try push git push origin minecraft/push-check
+          git commit -q --amend -m 'push-check 2 (#82)'
+          try force-push git push --force-with-lease origin minecraft/push-check
+          try create-pr gh pr create --base dev --head minecraft/push-check --title '確認用: GITHUB_TOKENで作るPR (#82)' --body '確認用. すぐ閉じる.'
+          try list-pr gh pr list --head minecraft/push-check --state all --json number,state,author,headRefOid,isCrossRepository
+          try commits gh api "repos/$GH_REPO/commits/minecraft/push-check" --jq '[.author.login, .committer.login, .commit.committer.name, .commit.verification.reason]'
+          try workflow-run gh workflow run test.yml --ref minecraft/push-check
+          try close-pr gh pr close minecraft/push-check
+          try merge gh pr merge merge-check-head --squash --match-head-commit "$(git rev-parse origin/merge-check-head)"
+          try variables gh api "repos/$GH_REPO/actions/variables"
+          try workflow-permissions gh api "repos/$GH_REPO/actions/permissions/workflow"
+          for url in https://piston-meta.mojang.com/mc/game/version_manifest_v2.json \
+            https://meta.fabricmc.net/v2/versions/loader/26.4 \
+            https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml \
+            https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml \
+            https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml; do
+            curl -sSL -o /dev/null -w '%{http_code} %{size_download} %{url}\n' "$url"
+          done
+          true
