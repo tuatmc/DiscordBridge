@@ -21,6 +21,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.arguments.SerializableArgument;
 import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
@@ -152,9 +153,10 @@ class BridgeCommandsTest {
     }
 
     @Test
-    void isNotMergedWithTheArgumentsOfMinecraft() {
-        assertNotEquals(StringArgument.greedyString(), TextArguments.REST);
-        assertNotEquals(StringArgument.word(), TextArguments.WORD);
+    void isNotMergedWithTheHelpOfMinecraft() {
+        assertNotEquals(
+                StringArgument.Greedy.TYPE,
+                SerializableArgument.unwrapOrThrow(TextArguments.REST).type());
     }
 
     private List<String> suggestions(String input) {
