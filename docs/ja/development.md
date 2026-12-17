@@ -96,6 +96,26 @@ mise run test
 - Modのランタイムの新しいバージョンがでたらrenovateでPRを作る
   - ビルドが通らなければそのrenovateが作ってきたPRのブランチで作業する
 
+### Renovate
+
+MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれるのは`main`のものだけ. PRは`dev`に出る
+
+| PR | ブランチ | 対象 | いつ |
+| --- | --- | --- | --- |
+| Fabric | `renovate/fabric` | `Fabric/*/gradle.properties`の`fabric-api`と`fabric-loader` | Mendが動くたび |
+| Forge | `renovate/forge` | `Forge/*/gradle.properties`の`forge` | 同上 |
+| NeoForge | `renovate/neoforge` | `NeoForge/*/gradle.properties`の`neoforge` | 同上 |
+| tools | `renovate/tools` | Gradleのプラグイン,JUnit,Night Config,整形と検査 | 毎月1日. 公開から7日たったものだけ |
+| Gradle | `renovate/gradle` | Wrapper | 同上 |
+| GitHub Actions | `renovate/github-actions` | actionのSHA | 同上 |
+
+- Fabric API,Forge,NeoForgeは,同じMinecraftのバージョンの中だけで上げる. Fabric Loaderは全モジュールが同じ値に上がる. NeoForgeは今がベータのときだけ,ベータも候補にする
+- `.min`の行 (利用者に求める最低のバージョン) は上げない. 最低のバージョンでCIが落ちたときだけ人が上げる
+- 上げないもの: gsonとslf4j (Minecraft 1.21.1が同梱するバージョンに合わせている),`mise.toml`のJDK
+- tools,Gradle,GitHub Actionsは,メジャーバージョンが上がる更新が`renovate/major-tools`のように別のPRになる. ローダーは分けない
+- PRのマージはテストの`auto`が行う. GitHub Actionsの更新だけは`.github/`を変えるので,人がレビューしてマージする
+- 設定を変えたら`renovate-config-validator --strict`で確かめる
+
 ## ライセンス
 
 - 本体は MIT License ([LICENSE](../../LICENSE)). 全てのjarの直下に同梱する
