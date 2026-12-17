@@ -26,7 +26,7 @@ final class AssetDownloader {
     private final URI versionManifest;
     private final URI assetObjects;
 
-    /** 版の一覧とアセットの配布元 (末尾は/) を指定する. */
+    /** バージョンの一覧とアセットの配布元 (末尾は/) を指定する. */
     AssetDownloader(HttpClient http, URI versionManifest, URI assetObjects) {
         this.http = http;
         this.versionManifest = versionManifest;

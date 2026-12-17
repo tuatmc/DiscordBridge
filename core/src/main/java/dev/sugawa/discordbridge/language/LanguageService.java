@@ -38,7 +38,7 @@ public final class LanguageService {
         this(http, mods, VERSION_MANIFEST, ASSET_OBJECTS);
     }
 
-    /** 版の一覧とアセットの配布元 (末尾は/) を指定する. */
+    /** バージョンの一覧とアセットの配布元 (末尾は/) を指定する. */
     LanguageService(HttpClient http, ModTranslations mods, URI versionManifest, URI assetObjects) {
         this.downloader = new AssetDownloader(http, versionManifest, assetObjects);
         this.mods = mods;

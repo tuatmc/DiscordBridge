@@ -2,8 +2,8 @@
   "pack": {
     "description": "DiscordBridge",
     "pack_format": 34,
-    "supported_formats": [34, 121],
+    "supported_formats": [34, 99999],
     "min_format": 34,
-    "max_format": 121
+    "max_format": 99999
   }
 }

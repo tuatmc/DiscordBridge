@@ -1,4 +1,5 @@
 import groovy.json.JsonOutput
+import java.lang.module.ModuleDescriptor.Version
 
 /** Mixinのクラスを集めて設定ファイルを作る. */
 @CacheableTask
@@ -40,16 +41,49 @@ abstract class GenerateMixinConfig : DefaultTask() {
     }
 }
 
+/** ローダーのバージョンのキーと, メタデータでの名前と, 値の形. */
+class Loader(val key: String, val metadataName: String, val format: String) {
+    val minimumKey = "$key.min"
+}
+
 val modId = "discordbridge"
 val runtimeProject = parent!!
 val minecraftVersion = name
-val catalog = rootProject.the<VersionCatalogsExtension>().named("libs")
+val javaVersion = property("java-version").toString()
+val propertiesFile = projectDir.resolve("gradle.properties").toRelativeString(rootDir)
+val loaders = loadersOf(runtimeProject.name)
 
-val pinnedVersions =
-    listOf("minecraft", "java", "fabric-api", "fabric-loader", "forge", "neoforge").associateWith {
-        catalog.findVersion("$it-${minecraftVersion.replace('.', '-')}").get().requiredVersion
+/** このランタイムで使うローダーを返す. */
+fun loadersOf(runtime: String): List<Loader> {
+    val minecraft = minecraftVersion.replace(".", "\\.")
+    val number = """\d+\.\d+\.\d+"""
+    return when (runtime) {
+        "Fabric" -> listOf(
+            Loader("fabric-loader", "fabricLoader", number),
+            Loader("fabric-api", "fabricApi", """$number\+$minecraft"""),
+        )
+        "Forge" -> listOf(Loader("forge", "forge", "$minecraft-$number"))
+        "NeoForge" -> listOf(
+            Loader("neoforge", "neoforge", minecraft.removePrefix("1\\.") + """(\.\d+){1,2}(-beta)?"""),
+        )
+        else -> throw GradleException("Unknown runtime: $runtime")
     }
-extra.set("pinnedVersions", pinnedVersions)
+}
+
+/** 値が空か, 形が違えば失敗する. */
+fun requireFormat(key: String, format: String) {
+    val value = findProperty(key)?.toString().orEmpty()
+    if (!value.matches(Regex(format))) {
+        throw GradleException("$propertiesFile: $key=\"$value\" does not match $format")
+    }
+}
+
+beforeEvaluate {
+    loaders.forEach {
+        requireFormat(it.key, it.format)
+        requireFormat(it.minimumKey, it.format)
+    }
+}
 
 configure<BasePluginExtension> {
     archivesName = "$modId-${runtimeProject.name.lowercase()}-$minecraftVersion"
@@ -57,7 +91,7 @@ configure<BasePluginExtension> {
 }
 
 configure<JavaPluginExtension> {
-    toolchain.languageVersion = JavaLanguageVersion.of(pinnedVersions.getValue("java"))
+    toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
     disableAutoTargetJvm()
 }
 
@@ -71,11 +105,34 @@ tasks.withType<JavaExec>().configureEach {
 }
 
 val main = the<SourceSetContainer>().named("main")
-val sharedSources = listOf(
-    rootProject.file("core/src/minecraft"),
-    rootProject.file("core/src/minecraft-$minecraftVersion"),
-    runtimeProject.file("src/main"),
+val sharedSources = listOf(rootProject.file("core/src/minecraft"), runtimeProject.file("src/main"))
+val versionedSources = listOf(
+    layersUpToThisVersion(rootProject.file("core/src"), "minecraft-", ""),
+    layersUpToThisVersion(runtimeProject.projectDir, "", "src/main"),
 )
+
+/** このモジュール以前のバージョンのディレクトリを, 古い順に返す. */
+fun layersUpToThisVersion(parent: File, prefix: String, sourcePath: String): List<File> {
+    val directoryName = Regex(Regex.escape(prefix) + """\d+(\.\d+)+""")
+    return parent.listFiles { file -> file.name.matches(directoryName) }.orEmpty()
+        .associateBy { Version.parse(it.name.removePrefix(prefix)) }
+        .filterKeys { it <= Version.parse(minecraftVersion) }
+        .toSortedMap()
+        .values
+        .map { it.resolve(sourcePath) }
+}
+
+/** 新しい層に同じパスのファイルがあれば, 古い層のものを除く. */
+fun layeredSources(layers: List<File>, kind: String): List<SourceDirectorySet> =
+    layers.mapIndexed { index, layer ->
+        objects.sourceDirectorySet("$kind-$index", layer.path).apply {
+            srcDir(layer.resolve(kind))
+            exclude(layers.drop(index + 1).flatMap { relativePaths(it.resolve(kind)) })
+        }
+    }
+
+fun relativePaths(directory: File): List<String> =
+    fileTree(directory).map { it.relativeTo(directory).invariantSeparatorsPath }
 
 val generateMixinConfig = tasks.register<GenerateMixinConfig>("generateMixinConfig") {
     mixinSources.from(main.map { it.java.matching { include("dev/sugawa/$modId/mixin/**/*.java") } })
@@ -85,9 +142,15 @@ val generateMixinConfig = tasks.register<GenerateMixinConfig>("generateMixinConf
 }
 
 main.configure {
+    java.setSrcDirs(emptyList<File>())
+    resources.setSrcDirs(emptyList<File>())
     sharedSources.forEach {
         java.srcDir(it.resolve("java"))
         resources.srcDir(it.resolve("resources"))
+    }
+    versionedSources.forEach { layers ->
+        layeredSources(layers, "java").forEach { java.source(it) }
+        layeredSources(layers, "resources").forEach { resources.source(it) }
     }
     resources.srcDir(generateMixinConfig)
 }
@@ -102,15 +165,23 @@ dependencies {
     "compileOnly"(project(":core"))
 }
 
+/** 利用者に求める最低のバージョンを, メタデータでの名前ごとに返す. */
+fun minimumVersions(): Map<String, String> =
+    loaders.associate { it.metadataName to minimumVersion(it).removePrefix("$minecraftVersion-") }
+
+/** 最低のバージョンを返す. ビルドに使うバージョンより新しければ失敗する. */
+fun minimumVersion(loader: Loader): String {
+    val build = property(loader.key).toString()
+    val minimum = property(loader.minimumKey).toString()
+    if (Version.parse(minimum) > Version.parse(build)) {
+        throw GradleException("$propertiesFile: ${loader.minimumKey}=$minimum is newer than ${loader.key}=$build")
+    }
+    return minimum
+}
+
 tasks.named<ProcessResources>("processResources") {
-    val metadata = mapOf(
-        "version" to version,
-        "minecraft" to minecraftVersion,
-        "java" to pinnedVersions.getValue("java"),
-        "fabricLoader" to pinnedVersions.getValue("fabric-loader"),
-        "forge" to pinnedVersions.getValue("forge").substringAfter('-'),
-        "neoforge" to pinnedVersions.getValue("neoforge"),
-    )
+    val metadata =
+        mapOf("version" to version, "minecraft" to minecraftVersion, "java" to javaVersion) + minimumVersions()
     inputs.properties(metadata)
     filesMatching(listOf("fabric.mod.json", "META-INF/mods.toml", "META-INF/neoforge.mods.toml")) {
         expand(metadata)
