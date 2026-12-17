@@ -17,34 +17,38 @@ FABRIC_CONFIG = """<Configuration shutdownHook="disable">
   </Loggers>
 </Configuration>
 """
-ENTRY = re.compile(r"^\[[\d:]+\] \[.*?/(?P<level>[A-Z]+)\] \[(?P<logger>[^/\]\n]*)/[^\]\n]*\]: ", re.MULTILINE)
+COLOR = re.compile(r"\x1b\[[\d;]*m")
+ENTRY = re.compile(
+    r"^\[[\d:.]+\] \[.*?/(?P<level>[A-Z]+)\] \[(?P<logger>[^/\]\n]*)/[^\]\n]*\]: |^Exception in thread ",
+    re.MULTILINE,
+)
 MOD_LOGGER = re.compile(r"DiscordBridge|de\.su\.di\..+")
-MOD_IN_TEXT = re.compile(r"\bdev\.sugawa\.discordbridge\.|\bdiscordbridge\.mixins\.json\b")
+MOD_IN_TEXT = re.compile(r"\bdev\.sugawa\.discordbridge\.|\bdiscordbridge\.mixins\.json\b|\bthread \"DiscordBridge-")
 SHOWN_ERRORS = 5
 SHOWN_LINES = 2
 
 
 class Entry(NamedTuple):
-    """ログの1件. textは例外のスタックトレースも含む."""
+    """ログの1件. textは例外のスタックトレースも含む. 捕まえていない例外にはlevelとloggerが無い."""
 
     line: int
-    level: str
-    logger: str
+    level: str | None
+    logger: str | None
     text: str
 
     def is_from_mod(self):
-        return MOD_LOGGER.fullmatch(self.logger) is not None
+        return self.logger is not None and MOD_LOGGER.fullmatch(self.logger) is not None
 
     def is_mod_error(self):
         """ローダーやMinecraftの名前で出た, DiscordBridgeが原因のものも含む."""
-        return self.level in ("ERROR", "FATAL") and (self.is_from_mod() or MOD_IN_TEXT.search(self.text) is not None)
+        return self.level in ("ERROR", "FATAL", None) and (self.is_from_mod() or MOD_IN_TEXT.search(self.text) is not None)
 
     def summary(self):
         return "\n".join(f"  {self.line + i}: {line}" for i, line in enumerate(self.text.splitlines()[:SHOWN_LINES]))
 
 
 def read_entries(log):
-    output = log.read_text(encoding="utf-8", errors="replace")
+    output = COLOR.sub("", log.read_text(encoding="utf-8", errors="replace"))
     matches = list(ENTRY.finditer(output))
     ends = [match.start() for match in matches[1:]] + [len(output)]
     return [
@@ -57,7 +61,11 @@ def check_log(log, expected_warning):
     """必ず出る警告を見分けられなければ, ログの形が変わったとみなして失敗にする."""
     entries = read_entries(log)
     if not any(e.is_from_mod() and e.level == "WARN" and expected_warning in e.text for e in entries):
-        raise CheckFailed(f"{log.name} でDiscordBridgeの行を見分けられない. ログの形が変わった")
+        raise CheckFailed(
+            f"{log.name} でDiscordBridgeの警告「{expected_warning}」を見分けられない. "
+            "ログの形が変わったなら server_log.py の ENTRY と MOD_LOGGER を, "
+            "Modの警告が変わったなら server_check.py の NOT_CONNECTED を直す"
+        )
     errors = [entry for entry in entries if entry.is_mod_error()]
     if errors:
         shown = "\n".join(entry.summary() for entry in errors[:SHOWN_ERRORS])
