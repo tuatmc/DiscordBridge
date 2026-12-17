@@ -39,7 +39,7 @@ public final class BridgeCommands {
 
     /** コマンドを登録する. */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandService commands) {
-        register(dispatcher, commands, source -> source.isPlayer() && CommandRequirements.isEnteredByUser(source));
+        register(dispatcher, commands, source -> source.isPlayer() && CommandOrigin.isEnteredByUser(source));
     }
 
     /** プレイヤーかどうかの判定を変えて登録する. */
@@ -83,7 +83,9 @@ public final class BridgeCommands {
     }
 
     private static boolean isConsole(CommandSourceStack source) {
-        return source.getEntity() == null && PermissionLevels.has(source, OWNER_LEVEL);
+        return source.getEntity() == null
+                && PermissionLevels.has(source, OWNER_LEVEL)
+                && CommandOrigin.isEnteredByUser(source);
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> root() {
