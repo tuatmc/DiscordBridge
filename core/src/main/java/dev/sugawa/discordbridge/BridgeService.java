@@ -27,7 +27,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** DiscordBridgeの本体. サーバースレッドから使う. */
+/** DiscordBridgeの本体. サーバースレッドから使う. CIの確認. */
 public final class BridgeService implements DiscordBridge, BridgeControl {
     private static final Logger LOGGER = LoggerFactory.getLogger("DiscordBridge");
     private static final URI DISCORD_API = URI.create("https://discord.com/api/v10");

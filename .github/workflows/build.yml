@@ -25,6 +25,13 @@ jobs:
       MODULE: ${{ matrix.module }}
       VERSION: ${{ inputs.version }}
     steps:
+      - name: Start measuring
+        run: |
+          nohup bash -c 'while :; do
+            awk "/^MemTotal/{t=\$2} /^MemAvailable/{a=\$2} /^SwapTotal/{s=\$2} /^SwapFree/{f=\$2} END{printf \"%d %d \", (t-a)/1024, (s-f)/1024}" /proc/meminfo
+            df -m --output=used,avail / | tail -1
+            sleep 2
+          done' > "$RUNNER_TEMP/measure.txt" 2>/dev/null &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -54,3 +61,9 @@ jobs:
             */*/build/reports/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Show the measurement
+        if: always()
+        run: |
+          free -m; nproc; df -h /
+          awk 'NR==1{b=$3} $1>m{m=$1} $2>s{s=$2} $3>d{d=$3} END{printf "MEASURE mem_max_mib=%d swap_max_mib=%d disk_used_mib=%d samples=%d\n", m, s, d-b, NR}' "$RUNNER_TEMP/measure.txt" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
