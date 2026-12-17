@@ -11,7 +11,6 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.tree.CommandNode;
 import dev.sugawa.discordbridge.command.CommandResult;
 import dev.sugawa.discordbridge.command.CommandService;
-import dev.sugawa.discordbridge.minecraft.version.CommandRequirements;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -169,11 +168,21 @@ class BridgeCommandsTest {
         assertNotEquals(lastNode("discordbridge bottoken remove"), lastNode("discordbridge channel remove"));
     }
 
+    /** debug functionの送り先は, 返事を止められない. */
     @Test
-    void doesNotTreatFunctionsAsUsers() {
-        CommandSourceStack console = console();
-        assertTrue(CommandRequirements.isEnteredByUser(console));
-        assertFalse(CommandRequirements.isEnteredByUser(console.withSuppressedOutput()));
+    void refusesFunctionsOfTheConsole() throws CommandSyntaxException {
+        CommandSource tracer = new RecordingSource() {
+            @Override
+            public boolean alwaysAccepts() {
+                return true;
+            }
+        };
+        for (CommandSourceStack function :
+                List.of(console().withSuppressedOutput(), console().withSource(tracer))) {
+            assertFalse(CommandOrigin.isEnteredByUser(function));
+            assertEquals(0, execute("discordbridge bottoken remove", function));
+        }
+        assertEquals(List.of(), calls);
     }
 
     private CommandNode<SuggestionContext> lastNode(String input) {
@@ -243,7 +252,7 @@ class BridgeCommandsTest {
                 });
     }
 
-    private final class RecordingSource implements CommandSource {
+    private class RecordingSource implements CommandSource {
         @Override
         public void sendSystemMessage(Component message) {
             shown.add(message.getString());

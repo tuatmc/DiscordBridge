@@ -519,6 +519,8 @@ ignore_bot = true # DiscordのBotのメッセージを無視するか
   - `bottoken remove` と `channel remove` は,通知を送ってから設定を消す
 - `bottoken` はサーバーのコンソール (RCONを含む) からは常に実行でき,プレイヤーは`allow_player_setup_bot_token`が`true`のときだけ実行できる
   - コンソールは,実行元にエンティティがなく,権限レベルが4のもの.コマンドブロックなど,コンソールでもプレイヤーでもない実行元には許可しない
+  - コンソールかプレイヤーが直接打ったものだけ.コマンドブロック,看板,functionからは,`execute as`でプレイヤーを実行元にしても,コンソールが`function`を実行しても断る (`CommandOrigin`)
+    - チャット,本,ダイアログのクリックは,クライアントがプレイヤーのコマンドとして送り,打ったものと区別できないので断らない
   - プレイヤーは,ほかのコマンドと同じく`op_permission`を満たす人だけ.`false`のときは,`true`にする方法をエラーで表示する
   - `allow_player_setup_bot_token`はコマンドで変えられない.Configファイルを直接編集し,`reload`で反映する
   - `false`がデフォルトなのは,プレイヤーが打つと,クライアントの`command_history.txt`にトークンが残るため
