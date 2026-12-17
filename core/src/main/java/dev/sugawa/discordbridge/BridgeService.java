@@ -1,31 +1,31 @@
-package dev.sugawa.discordbridge;
+package   dev.sugawa.discordbridge;
 
-import com.google.gson.JsonObject;
-import dev.sugawa.discordbridge.command.BridgeCommandService;
-import dev.sugawa.discordbridge.command.BridgeControl;
-import dev.sugawa.discordbridge.command.CommandService;
-import dev.sugawa.discordbridge.config.ConfigChange;
-import dev.sugawa.discordbridge.config.ConfigException;
-import dev.sugawa.discordbridge.config.ConfigItem;
-import dev.sugawa.discordbridge.config.ConfigItems;
-import dev.sugawa.discordbridge.config.ConfigValues;
-import dev.sugawa.discordbridge.config.NotificationType;
-import dev.sugawa.discordbridge.discord.incoming.IncomingMessageFormatter;
-import dev.sugawa.discordbridge.language.LanguageService;
-import dev.sugawa.discordbridge.language.Translations;
-import dev.sugawa.discordbridge.notification.NotificationRenderer;
-import dev.sugawa.discordbridge.notification.PlayerInfo;
-import dev.sugawa.discordbridge.platform.ConfigProvider;
-import dev.sugawa.discordbridge.platform.MinecraftAccess;
-import dev.sugawa.discordbridge.platform.ModTranslations;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+  import   com.google.gson.JsonObject;
+  import   dev.sugawa.discordbridge.command.BridgeCommandService;
+  import   dev.sugawa.discordbridge.command.BridgeControl;
+  import   dev.sugawa.discordbridge.command.CommandService;
+  import   dev.sugawa.discordbridge.config.ConfigChange;
+  import   dev.sugawa.discordbridge.config.ConfigException;
+  import   dev.sugawa.discordbridge.config.ConfigItem;
+  import   dev.sugawa.discordbridge.config.ConfigItems;
+  import   dev.sugawa.discordbridge.config.ConfigValues;
+  import   dev.sugawa.discordbridge.config.NotificationType;
+  import   dev.sugawa.discordbridge.discord.incoming.IncomingMessageFormatter;
+  import   dev.sugawa.discordbridge.language.LanguageService;
+  import   dev.sugawa.discordbridge.language.Translations;
+  import   dev.sugawa.discordbridge.notification.NotificationRenderer;
+  import   dev.sugawa.discordbridge.notification.PlayerInfo;
+  import   dev.sugawa.discordbridge.platform.ConfigProvider;
+  import   dev.sugawa.discordbridge.platform.MinecraftAccess;
+  import   dev.sugawa.discordbridge.platform.ModTranslations;
+  import   java.net.URI;
+  import   java.net.http.HttpClient;
+  import   java.util.HashMap;
+  import   java.util.List;
+  import   java.util.Map;
+  import   java.util.Optional;
+  import   org.slf4j.Logger;
+  import   org.slf4j.LoggerFactory;
 
 /** DiscordBridgeの本体. サーバースレッドから使う. */
 public final class BridgeService implements DiscordBridge, BridgeControl {
