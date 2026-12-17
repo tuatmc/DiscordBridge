@@ -60,7 +60,8 @@ jobs:
             for file in $current; do
               if [ ! -f "$file" ]; then skip "配布元の一覧から${file%/*}が消えたので触らない"; fi
             done
-            tests=$(gh api "repos/$GH_REPO/actions/workflows/test.yml/runs?event=workflow_dispatch&head_sha=$head" --jq .total_count)
+            tests=$(gh api "repos/$GH_REPO/actions/workflows/test.yml/runs?event=workflow_dispatch&head_sha=$head" \
+              --jq '.workflow_runs | map(select(.conclusion != "cancelled")) | length')
             if [ "$found" = "$current" ] && [ "$tests" != 0 ]; then skip 'PRは今のままでよい'; fi
           fi
           printf 'number=%s\nhead=%s\npush=true\n' "$number" "$head" | tee -a "$GITHUB_OUTPUT"
@@ -89,10 +90,13 @@ jobs:
           fi
           run=$(gh workflow run test.yml --ref "$BRANCH")
           echo "$run"
-          tested=$(gh api "repos/$GH_REPO/actions/runs/${run##*/}" --jq .head_sha)
+          for wait in 2 4 8 16 0; do
+            if tested=$(gh api "repos/$GH_REPO/actions/runs/${run##*/}" --jq .head_sha); then break; fi
+            sleep "$wait"
+          done
           if [ "$tested" != "$(git rev-parse HEAD)" ]; then
             gh api --silent --method POST "repos/$GH_REPO/actions/runs/${run##*/}/cancel"
-            echo '::error::pushの直後に別のコミットが入ったので, テストを止めた'
+            echo '::error::pushしたコミットのテストか確かめられないので, テストを止めた'
             exit 1
           fi
       - name: Open a pull request for the release
