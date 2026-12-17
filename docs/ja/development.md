@@ -89,12 +89,29 @@ mise run test
 
 ## CI/CD
 
-- GitHub ActionsでCI/CDを行う
-- リンターも行う
-- ビルドはGitHub Actionsで行う
-  - Release にビルド済みのjarをアップロードする
+- GitHub ActionsでCI/CDを行う. miseは使わず,`./gradlew`で動かす
+- Release にビルド済みのjarをアップロードする
 - Modのランタイムの新しいバージョンがでたらrenovateでPRを作る
   - ビルドが通らなければそのrenovateが作ってきたPRのブランチで作業する
+
+### テスト
+
+`.github/workflows/test.yml`がPRごとに動く. ビルドする範囲はPRの種類で変わる
+
+| PR | 整形と検査 | ビルドとサーバーの起動 |
+| --- | --- | --- |
+| 作業ブランチ → `dev` | する | しない |
+| `renovate/`,`minecraft/`で始まるブランチ → `dev` | する | 変わったモジュール |
+| `dev` → `main` | する | 全モジュール |
+
+- `main`へのPRは`dev`からだけ出せる. ほかのブランチからは落ちる
+- 結果は`gate`だけを見ればよい. 必要なジョブが全て通ったときだけ成功する
+- 作業ブランチで全モジュールを確かめるときは`gh workflow run test.yml --ref <ブランチ>`
+- ビルドは`.github/workflows/build.yml`がモジュールごとに並列で行う
+  - jarは`jar-<ランタイム>-<バージョン>`に3日,失敗したときのログと報告は`failure-<ランタイム>-<バージョン>`に7日残る
+- 自動で作った更新PR (Renovateと,新しいMinecraftのバージョン) は,通れば`auto`が`dev`にマージし,落ちればPRにコメントする
+  - 人のコミットか`.github/`の変更があるPRは自動ではマージしない
+- actionはコミットのSHAで固定し,横にバージョンを書く
 
 ## ライセンス
 
