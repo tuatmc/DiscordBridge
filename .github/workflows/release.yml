@@ -111,12 +111,15 @@ jobs:
       - name: Delete the old draft
         if: steps.head.outputs.current == 'true'
         run: |
-          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> view.log) \
-            || grep -qx 'release not found' view.log || { cat view.log; exit 1; }
-          case "$draft" in
-            true) gh release delete "$TAG" --yes ;;
-            false) echo "::error::$TAG は公開済み"; exit 1 ;;
-          esac
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | "\(.draft) \(.id)"')
+          if grep -q '^false ' <<< "$releases"; then
+            echo "::error::$TAG は公開済み"
+            exit 1
+          fi
+          for id in ${releases//true /}; do
+            gh api --method DELETE "repos/$GH_REPO/releases/$id"
+          done
       - name: Create a draft
         if: steps.head.outputs.current == 'true'
         run: |
