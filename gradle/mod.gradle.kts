@@ -41,10 +41,49 @@ abstract class GenerateMixinConfig : DefaultTask() {
     }
 }
 
+/** ローダーのバージョンのキーと, メタデータでの名前と, 値の形. */
+class Loader(val key: String, val metadataName: String, val format: String) {
+    val minimumKey = "$key.min"
+}
+
 val modId = "discordbridge"
 val runtimeProject = parent!!
 val minecraftVersion = name
 val javaVersion = property("java-version").toString()
+val propertiesFile = projectDir.resolve("gradle.properties").toRelativeString(rootDir)
+val loaders = loadersOf(runtimeProject.name)
+
+/** このランタイムで使うローダーを返す. */
+fun loadersOf(runtime: String): List<Loader> {
+    val minecraft = minecraftVersion.replace(".", "\\.")
+    val number = """\d+\.\d+\.\d+"""
+    return when (runtime) {
+        "Fabric" -> listOf(
+            Loader("fabric-loader", "fabricLoader", number),
+            Loader("fabric-api", "fabricApi", """$number\+$minecraft"""),
+        )
+        "Forge" -> listOf(Loader("forge", "forge", "$minecraft-$number"))
+        "NeoForge" -> listOf(
+            Loader("neoforge", "neoforge", minecraft.removePrefix("1\\.") + """(\.\d+){1,2}(-beta)?"""),
+        )
+        else -> throw GradleException("Unknown runtime: $runtime")
+    }
+}
+
+/** 値が空か, 形が違えば失敗する. */
+fun requireFormat(key: String, format: String) {
+    val value = findProperty(key)?.toString().orEmpty()
+    if (!value.matches(Regex(format))) {
+        throw GradleException("$propertiesFile: $key=\"$value\" does not match $format")
+    }
+}
+
+beforeEvaluate {
+    loaders.forEach {
+        requireFormat(it.key, it.format)
+        requireFormat(it.minimumKey, it.format)
+    }
+}
 
 configure<BasePluginExtension> {
     archivesName = "$modId-${runtimeProject.name.lowercase()}-$minecraftVersion"
@@ -126,16 +165,19 @@ dependencies {
     "compileOnly"(project(":core"))
 }
 
-/** 利用者に求める最低のバージョンのうち, このモジュールのローダーの分を返す. */
+/** 利用者に求める最低のバージョンを, メタデータでの名前ごとに返す. */
 fun minimumVersions(): Map<String, String> =
-    mapOf(
-        "fabricLoader" to "fabric-loader.min",
-        "fabricApi" to "fabric-api.min",
-        "forge" to "forge.min",
-        "neoforge" to "neoforge.min",
-    )
-        .filterValues { hasProperty(it) }
-        .mapValues { (_, key) -> property(key).toString().removePrefix("$minecraftVersion-") }
+    loaders.associate { it.metadataName to minimumVersion(it).removePrefix("$minecraftVersion-") }
+
+/** 最低のバージョンを返す. ビルドに使うバージョンより新しければ失敗する. */
+fun minimumVersion(loader: Loader): String {
+    val build = property(loader.key).toString()
+    val minimum = property(loader.minimumKey).toString()
+    if (Version.parse(minimum) > Version.parse(build)) {
+        throw GradleException("$propertiesFile: ${loader.minimumKey}=$minimum is newer than ${loader.key}=$build")
+    }
+    return minimum
+}
 
 tasks.named<ProcessResources>("processResources") {
     val metadata =

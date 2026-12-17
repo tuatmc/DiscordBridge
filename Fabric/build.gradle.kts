@@ -19,6 +19,7 @@ val newestMinecraft = childProjects.keys.maxBy { Version.parse(it) }
 
 /** 共有のテストをこのモジュールで動かす. */
 fun Project.runSharedTests() {
+    check(sharedTests.isDirectory) { "Shared tests not found: $sharedTests" }
     the<SourceSetContainer>().named("test") { java.srcDir(sharedTests) }
     dependencies {
         "testImplementation"(platform(junitBom))
