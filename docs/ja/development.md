@@ -146,6 +146,26 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 - PRのマージはテストの`auto`が行う. GitHub Actionsの更新だけは`.github/`を変えるので,人がレビューしてマージする
 - 設定を変えたら`renovate-config-validator --strict`で確かめる
 
+### リリース
+
+`main`にマージすると`.github/workflows/release.yml`が全モジュールをビルドし直し,起動を確かめてからReleasesに載せる. リポジトリ変数`RELEASE_ENABLED`が`true` (小文字) でなければ公開しない
+
+- バージョンは`scripts/release.py version`が決める. `gradle.properties`の`version`は「次に公開するバージョンの下限」で,機能を足すPRだけが上げる
+
+| `version`と,公開済みの一番大きいタグ | 公開するバージョン |
+| --- | --- |
+| タグが無い | `version` |
+| `version`のほうが大きい | `version` |
+| `version`が同じか小さく,メジャーとマイナーが同じ | タグのパッチ + 1 |
+| `version`が小さく,メジャーかマイナーが違う | エラー |
+| タグの後の変更が`docs/`,`.github/`,`scripts/`,`*.md`,`mise.toml`,`renovate.json`だけ | 公開しない |
+
+- タグは日付でなく番号で比べる. `v0.1.10`は`v0.1.9`より新しい. `v1.0.0-rc1`のように`v数.数.数`の形でないタグは無視する
+- 本文は`scripts/release.py notes <バージョン>`が作り,後ろにGitHubが作る変更の一覧が付く
+- 全てのjarを載せたdraftを作ってから公開する. 途中で落ちても,一部のjarだけのリリースは公開されない
+- 失敗したら実行をやり直す. 残ったdraftは作り直される
+- 試すときは`RELEASE_ENABLED`を設定せずに`gh workflow run release.yml`. 公開はせず,バージョンと本文が実行のまとめに出る. `true`のときに`main`で動かすと公開される
+
 ## ライセンス
 
 - 本体は MIT License ([LICENSE](../../LICENSE)). 全てのjarの直下に同梱する
