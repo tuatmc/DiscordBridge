@@ -74,6 +74,22 @@ mise run test
 - 値の形が違うときと,`.min`がビルドに使うバージョンより新しいときは,ビルドが失敗する
 - 一時的に変えて試すときは`-P`で上書きする (例: `./gradlew :Forge:26.3:build -Pforge.min=26.3-66.1.12`)
 
+### jarの名前とバージョン
+
+- jar名は`discordbridge-<Modのバージョン>-<ローダー>-<Minecraft>-<ローダーのバージョン>.jar` (例: `discordbridge-0.1.0-forge-26.3-66.1.12.jar`)
+- jarの中の`version`は`<Modのバージョン>+<ローダー>-<Minecraft>-<ローダーのバージョン>` (例: `0.1.0+forge-26.3-66.1.12`). 名前との違いは区切りの`-`と`+`だけで,サーバーのMod一覧やログに出る
+- Modのバージョンはルートの`gradle.properties`の`version`. 名前の規則は`gradle/mod.gradle.kts`だけに書く
+- ローダーのバージョンは,ビルドに使うバージョン (`.min`でない) からMinecraftのバージョンを除いたもの
+
+| ランタイム | ローダーのバージョンの部分 | 例 |
+| --- | --- | --- |
+| Fabric | `<Fabric Loader>-<Fabric API>`. Fabric APIの`+<Minecraft>`は除く | `0.20.1-0.169.4` |
+| Forge | `<Minecraft>-`を除く | `66.1.12` |
+| NeoForge | そのまま. バージョンにMinecraftを含むが,それがNeoForgeのバージョン | `26.4.0.34-beta` |
+
+- User-Agentに使う`ModVersion`は`0.1.0`のまま. coreは全モジュールで共有するので,ローダーは入れられない
+- ローダーの更新でjar名が変わるので,jarへの直のリンクは書かず,Releasesのページを案内する
+
 ### バージョンで違うコード
 
 - バージョンのディレクトリには,1つ前のバージョンから変わったファイルだけを置く.無いファイルは,1つ前のバージョンのものを使う

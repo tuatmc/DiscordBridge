@@ -86,12 +86,13 @@ beforeEvaluate {
     }
 }
 
-/** ビルドに使うローダーのバージョンを,Minecraftのバージョンを除いて`-`でつなぐ. */
+/** ビルドに使うローダーのバージョンから,Minecraftのバージョンを除いて`-`でつなぐ. */
 fun loaderVersionLabel(): String =
     loaders.joinToString("-") {
         property(it.key).toString().removePrefix("$minecraftVersion-").removeSuffix("+$minecraftVersion")
     }
 
+/** `<ローダー>-<Minecraft>-<ローダーのバージョン>`. jar名と,jarの中の`version`の後ろに付く. */
 val buildLabel = "${runtimeProject.name.lowercase()}-$minecraftVersion-${loaderVersionLabel()}"
 
 configure<BasePluginExtension> {
