@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "baseBranchPatterns": ["dev"],
+  "baseBranchPatterns": ["main", "dev"],
   "enabledManagers": ["custom.regex", "gradle", "gradle-wrapper", "github-actions"],
   "timezone": "Asia/Tokyo",
   "dependencyDashboard": { "enabled": false },
@@ -69,6 +69,8 @@
     { "matchPackageNames": ["net.fabricmc:fabric-loader", "net.fabricmc.fabric-api:fabric-api"], "groupName": "Fabric" },
     { "matchPackageNames": ["net.neoforged:neoforge"], "matchCurrentValue": "/-beta$/", "ignoreUnstable": false },
     { "matchPackageNames": ["net.fabricmc.fabric-loom**"], "respectLatest": false },
-    { "matchPackageNames": ["com.google.code.gson:gson", "org.slf4j:slf4j-api"], "enabled": false }
+    { "matchPackageNames": ["com.google.code.gson:gson", "org.slf4j:slf4j-api"], "enabled": false },
+    { "matchBaseBranches": ["main"], "matchPackageNames": ["!net.minecraftforge:forge", "!net.neoforged:neoforge", "!net.fabricmc:fabric-loader", "!net.fabricmc.fabric-api:fabric-api"], "enabled": false },
+    { "matchBaseBranches": ["dev"], "matchPackageNames": ["net.minecraftforge:forge", "net.neoforged:neoforge", "net.fabricmc:fabric-loader", "net.fabricmc.fabric-api:fabric-api"], "enabled": false }
   ]
 }

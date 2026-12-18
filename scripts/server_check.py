@@ -64,7 +64,7 @@ def find_module(name):
 
 
 def find_jar(module):
-    pattern = f"discordbridge-{module.runtime.lower()}-{module.minecraft}-*.jar"
+    pattern = f"discordbridge-*-{module.runtime.lower()}-{module.minecraft}-*.jar"
     jars = list((ROOT / "build" / "libs").glob(pattern))
     if len(jars) != 1:
         raise CheckFailed(f"build/libs/{pattern} が{len(jars)}個ある. --jar で指定する")
