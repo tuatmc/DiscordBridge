@@ -264,39 +264,35 @@ botのPRは,通れば`auto`がsquashでマージし,落ちればPRにコメン�
 
 ### Renovate
 
-MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれるのは`main`のものだけ. PRは`dev`に出る
+MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれるのは`main`のものだけ. ローダーの更新は`main`へ,道具の更新は`dev`へPRを出す
 
-| PR | ブランチ | 対象 | いつ |
-| --- | --- | --- | --- |
-| Fabric | `renovate/fabric` | `Fabric/*/gradle.properties`の`fabric-api`と`fabric-loader` | Mendが動くたび |
-| Forge | `renovate/forge` | `Forge/*/gradle.properties`の`forge` | 同上 |
-| NeoForge | `renovate/neoforge` | `NeoForge/*/gradle.properties`の`neoforge` | 同上 |
-| tools | `renovate/tools` | Gradleのプラグイン,JUnit,Night Config,整形と検査 | 毎月1日. 公開から7日たったものだけ |
-| Gradle | `renovate/gradle` | Wrapper | 同上 |
-| GitHub Actions | `renovate/github-actions` | actionのSHA | 同上 |
+| PR | ブランチ | 向き先 | 対象 | いつ |
+| --- | --- | --- | --- | --- |
+| Fabric | `renovate/main-fabric` | `main` | `Fabric/*/gradle.properties`の`fabric-api`と`fabric-loader` | Mendが動くたび |
+| Forge | `renovate/main-forge` | `main` | `Forge/*/gradle.properties`の`forge` | 同上 |
+| NeoForge | `renovate/main-neoforge` | `main` | `NeoForge/*/gradle.properties`の`neoforge` | 同上 |
+| tools | `renovate/dev-tools` | `dev` | Gradleのプラグイン,JUnit,Night Config,整形と検査 | 毎月1日. 公開から7日たったものだけ |
+| Gradle | `renovate/dev-gradle` | `dev` | Wrapper | 同上 |
+| GitHub Actions | `renovate/dev-github-actions` | `dev` | actionのSHA | 同上 |
 
+- 向き先は`baseBranchPatterns`の2つ. `matchBaseBranches`で,`main`ではローダーの4つ (Forge,NeoForge,Fabric Loader,Fabric API) のほかを,`dev`ではその4つを止める. ローダーを足すときは両方の行を直す
 - Fabric API,Forge,NeoForgeは,同じMinecraftのバージョンの中だけで上げる. Fabric Loaderは全モジュールが同じ値に上がる. NeoForgeは今がベータのときだけ,ベータも候補にする
 - `.min`の行 (利用者に求める最低のバージョン) は上げない. 最低のバージョンでCIが落ちたときだけ人が上げる
 - 上げないもの: gsonとslf4j (Minecraft 1.21.1が同梱するバージョンに合わせている),`mise.toml`のJDK
-- tools,Gradle,GitHub Actionsは,メジャーバージョンが上がる更新が`renovate/major-tools`のように別のPRになる. ローダーは分けない
-- PRのマージはテストの`auto`が行う. GitHub Actionsの更新だけは`.github/`を変えるので,人がレビューしてマージする
-- 設定を変えたら`renovate-config-validator --strict`で確かめる
+- tools,Gradle,GitHub Actionsは,メジャーバージョンが上がる更新が`renovate/dev-major-tools`のように別のPRになる. ローダーは分けない
+- PRのマージはテストの`auto`が行う. 落ちたときは,ローダーは[botのPRの直し](#botのprの直し),道具は同じブランチで直してレビュー担当がマージする. GitHub Actionsの更新は`.github/workflows/`を変えるので,`GITHUB_TOKEN`ではマージを断られることがある. 断られたら`auto`がコメントするので,レビュー担当が`dev`へマージする
+- 設定を変えたら`npx --yes --package renovate -- renovate-config-validator --strict`で確かめる
 
 ### 新しいMinecraftのバージョン
 
-`.github/workflows/minecraft.yml`が6時間ごとに配布元を確かめ,`dev`へのPR (`minecraft/<バージョン>`) を作る. すぐ確かめるときは`gh workflow run minecraft.yml`
+`.github/workflows/minecraft.yml`が6時間ごとに配布元を確かめ,`main`へのPR (`minecraft/<バージョン>`) を作る. すぐ確かめるときは`gh workflow run minecraft.yml`
 
 - 足すのは,正式版のMinecraftにローダーが対応したランタイムだけ. 後から別のローダーが対応したら,マージ前ならPRを作り直し,マージ後なら新しいPRを作る
 - PRは一度に1つ,一番古いバージョンから
 - 変えるのは`gradle.properties`と[対応バージョン](#対応バージョン)の表だけで,`scripts/add_minecraft.py`が書く. `.min`はビルドに使うバージョンと同じ値. NeoForgeは正式版が無ければベータ版を使う
-- 通れば自動で`dev`に入る. 落ちたら同じブランチで直し,レビューしてマージする. 人のコミットがあるブランチは作り直さない. PRが無いのにコミットが残っているときだけ実行に警告を出すので,確かめて,要るならPRを出してマージし,要らなければブランチを消す. マージ済みで残ったブランチは,先頭がマージしたコミットのままなら上書きする
+- 通れば自動で`main`に入る. 落ちたら同じブランチで直し,人が確かめて`main`に入れる ([botのPRの直し](#botのprの直し)). 人のコミットがあるブランチは作り直さない. PRが無いのにコミットが残っているときだけ実行に警告を出すので,確かめて,要るならPRを出してマージし,要らなければブランチを消す. マージ済みで残ったブランチは,先頭がマージしたコミットのままなら上書きする
 - 対応しないバージョンは,PRをマージせずに閉じる. 戻すときはそのPRを開き直す
 - 配布元の応答がおかしいときは,何も変えずに失敗する. 続くときは`scripts/add_minecraft.py`を手元で動かして調べる
-
-`RELEASE_ENABLED`が`true`なら,公開済みのjarで足りなくなったときに`dev` → `main`のPRも作る. 見るのはモジュールの増減,`.min`,ベータ版から正式版への変化だけ (`scripts/modules.py release-diff origin/main origin/dev`)
-
-- テストは承認待ちになる. 「Approve workflows to run」を押し,通ったらマージする
-- 今は公開しないなら閉じる. 同じ題のPRはもう作らない
 
 ### リリース
 
