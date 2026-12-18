@@ -314,17 +314,18 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
   - jarの表 (対応するローダー,jar名,sha256),使い方,変更の一覧,jarを作ったコミット
   - 変更の一覧は,前のタグ (今のバージョンより小さい一番大きいタグ. 無ければ今のバージョンのタグ) から後の,Modのコードを変えたコミットの1行目. merge commitは除く. `dev`に入ったPRも載る
 - `main`へのPRと`minecraft/`のテストでは,`check`のまとめに`scripts/release.py status`がリリースの変わり方を書く. 「同じ名前で中身が替わるjar」は,Modのバージョンが同じまま中身が替わるjar. 要るならバージョンを上げる
+  - `minecraft/`のブランチを作った後に`main`でリリースが更新されると,作ったコミットがブランチの祖先でないので「全て作り直す」と出ることがある. `main`に追いつかせてから見る
 - immutable releasesは使わない. 公開した後にjarを置き換えられなくなるため
 
 試すときと落ちたとき
 
 - `gh workflow run release.yml --ref main -f plan-only=true`: 計画と本文をまとめに出すだけ. ビルドも公開もしない
-- `-f full=true`: 全てのjarを作り直す
+- `-f full=true`: 全てのjarを作り直す. 本文の形 (`scripts/release_text.py`) だけを変えたときも,jarが変わるまで本文は古いままなので,これで書き直す
 - `RELEASE_ENABLED`が`true`でなければ,`gh workflow run release.yml`は計画とビルドまでで公開しない. `true`のときに`main`で動かすと公開される
 - 落ちたら,直して次のマージを待つか,`gh workflow run release.yml --ref main`. 本文が前のままなので,同じものを作り直す
 - `main`が先に進んでいたら何もしない. 後の実行が引き継ぐ. 同時には1つずつ動く
 - 新しく作るときは,同じタグのdraftを作り直す. 人が作ったものでも消える
-- 手元では`python3 scripts/release.py status` (と`plan`) で計画を見られる. `gh`で今のリリースを読む. `--release <ファイル>`で,`gh release view --json tagName,isDraft,body,assets`の結果を書き換えたものを渡せる. テストは`python3 -m unittest discover -s scripts`
+- 手元では`python3 scripts/release.py status` (と`plan`) で計画を見られる. `gh`で今のリリースを読む. `--release <ファイル>`で,`gh release view --json tagName,isDraft,body,assets`の結果を書き換えたものを渡せる. テストは`python3 -m unittest discover -s scripts` (`check`でも動く)
 
 ## ライセンス
 

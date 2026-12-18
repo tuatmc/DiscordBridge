@@ -49,11 +49,13 @@ jobs:
         env:
           FULL: ${{ inputs.full }}
         run: |
-          if [ "$GITHUB_REF" = refs/heads/main ] \
-            && [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
-            echo 'mainが先に進んだので, 後の実行に任せる' >> "$GITHUB_STEP_SUMMARY"
-            printf 'action=none\nmodules=[]\n' >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            if [ "$head" != "$GITHUB_SHA" ]; then
+              echo 'mainが先に進んだので, 後の実行に任せる' >> "$GITHUB_STEP_SUMMARY"
+              printf 'action=none\nmodules=[]\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
           options=()
           if [ "$FULL" = true ]; then options=(--full); fi
@@ -164,7 +166,7 @@ jobs:
           mkdir upload
           for jar in jars/*.jar; do
             name=${jar#jars/}
-            if grep -qxF "$name" <<< "$existing"; then name=next-$name; fi
+            if grep -qxF -- "$name" <<< "$existing"; then name=next-$name; fi
             cp "$jar" "upload/$name"
           done
           gh release upload "$TAG" upload/*
@@ -183,7 +185,7 @@ jobs:
         run: |
           gh release view "$TAG" --json assets --jq '.assets[] | [.name, .apiUrl] | @tsv' \
             | while IFS=$'\t' read -r name asset; do
-                if ! grep -qxF "$name" wanted.txt; then gh api --method DELETE "$asset"; fi
+                if ! grep -qxF -- "$name" wanted.txt; then gh api --method DELETE "$asset"; fi
               done
       - name: Check the assets
         if: steps.head.outputs.current == 'true' && env.ACTION == 'update'

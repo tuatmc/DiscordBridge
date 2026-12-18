@@ -183,12 +183,20 @@ def changed_jars(plan, release):
 
 
 def removed_jars(plan, release):
+    """消すjarの数と説明. モジュールの無いjarと, 1つのモジュールに2つ以上あるjarの余分."""
     modules = all_modules()
-    return [jar.name for jar in release.jars if not any(is_jar_of(jar.name, plan.version, m) for m in modules)]
+    items = [jar.name for jar in release.jars if not any(is_jar_of(jar.name, plan.version, m) for m in modules)]
+    count = len(items)
+    for module in modules:
+        names = [jar.name for jar in jars_of(module, plan.version, release.jars)]
+        if len(names) > 1:
+            count += len(names) - 1
+            items.append(f"{module} の{len(names)}個のうち{len(names) - 1}個: {' / '.join(names)}")
+    return count, items
 
 
-def count_line(label, items, strong=False):
-    text = f"{label}: {len(items)}個"
+def count_line(label, items, strong=False, count=None):
+    text = f"{label}: {len(items) if count is None else count}個"
     if strong and items:
         text = f"**{text}**"
     return f"- {text}" + (f" ({', '.join(items)})" if items else "")
@@ -196,13 +204,14 @@ def count_line(label, items, strong=False):
 
 def update_status(plan, release):
     same, renamed, added = changed_jars(plan, release)
+    removed_count, removed = removed_jars(plan, release)
     lines = [
         f"{plan.tag} を更新する. {plan.reason}",
         "",
         count_line("同じ名前で中身が替わるjar", same, strong=True),
         count_line("名前が変わるjar", renamed),
         count_line("足すjar", added),
-        count_line("消すjar", removed_jars(plan, release)),
+        count_line("消すjar", removed, count=removed_count),
         f"- 変わらないjar: {len(plan.keep)}個",
     ]
     leftovers = len(release.assets) - len(release.jars)
