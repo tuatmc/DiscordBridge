@@ -328,7 +328,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 - 落ちたら,直して次のマージを待つか,`gh workflow run release.yml --ref main`. 本文が前のままなので,同じものを作り直す
 - `main`が先に進んでいたら何もしない. 後の実行が引き継ぐ. 同時には1つずつ動く
 - 新しく作るときは,同じタグのdraftを作り直す. 人が作ったものでも消える
-- 手元では`python3 scripts/release.py plan --release <gh release view --json tagName,isDraft,body,assets の結果>`で計画を見られる. テストは`python3 -m unittest discover -s scripts`
+- 手元では`python3 scripts/release.py status` (と`plan`) で計画を見られる. `gh`で今のリリースを読む. `--release <ファイル>`で,`gh release view --json tagName,isDraft,body,assets`の結果を書き換えたものを渡せる. テストは`python3 -m unittest discover -s scripts`
 
 ## ライセンス
 
