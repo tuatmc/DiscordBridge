@@ -88,7 +88,7 @@ def is_beta(module):
 def table_row(module, jar):
     minimum = ", ".join(loader_versions(module, read_properties(module), ".min"))
     beta = BETA if is_beta(module) else ""
-    sha256 = f"`{jar.sha256}`" if jar.sha256 else "作った後に入る"
+    sha256 = f"`{jar.sha256}`" if jar.sha256 else "公開のときに出す"
     return f"| {module.runtime} | {module.minecraft} | {minimum} | `{jar.name}`{beta} | {sha256} |"
 
 
@@ -204,6 +204,9 @@ def update_status(plan, release):
         count_line("消すjar", removed_jars(plan, release)),
         f"- 変わらないjar: {len(plan.keep)}個",
     ]
+    leftovers = len(release.assets) - len(release.jars)
+    if leftovers:
+        lines.append(f"- 前の実行の残り (`next-` とアップロードの途中のもの) を消す: {leftovers}個")
     if same:
         lines += ["", "Modのバージョンを上げずにjarの中身が替わる. 上げるなら`gradle.properties`の`version`を変える"]
     return lines
