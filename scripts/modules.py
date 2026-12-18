@@ -99,10 +99,6 @@ def changed_paths(base):
     return git("diff", "--name-only", "--no-renames", "-z", fork, "HEAD").split("\0")[:-1]
 
 
-def is_document(path):
-    return path.startswith("docs/") or path.endswith(".md")
-
-
 def kind_of(path):
     """Modのコードの境界. 上から順に当てはめる."""
     name = path.rsplit("/", 1)[-1]

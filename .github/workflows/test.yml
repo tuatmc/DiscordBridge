@@ -64,6 +64,7 @@ jobs:
           fi
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: python3 -m compileall -q scripts
+      - run: python3 -m unittest discover -s scripts
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -72,11 +73,15 @@ jobs:
             25
       - run: echo "JDK_21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon --console=plain :spotlessCheck :lint
-      - name: Show the next version
-        if: github.base_ref == 'main'
-        run: |
-          version=$(python3 scripts/release.py version)
-          echo "次に公開するバージョン: ${version:-なし}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Show how the release would change
+        if: >-
+          !cancelled()
+          && (github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
+          && startsWith(github.ref, 'refs/heads/minecraft/'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 scripts/release.py status >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: check

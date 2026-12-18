@@ -296,24 +296,36 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 
 ### リリース
 
-`main`にマージすると`.github/workflows/release.yml`が全モジュールをビルドし直し,起動を確かめてからReleasesに載せる. リポジトリ変数`RELEASE_ENABLED`が`true` (小文字) でなければ公開しない
+`main`に入るたびに,`.github/workflows/release.yml`が今のModのバージョン (ルートの`gradle.properties`の`version`) のリリースを作るか更新する. 番号は自動で上げない. リポジトリ変数`RELEASE_ENABLED`が`true` (小文字) でなければ公開しない
 
-- バージョンは`scripts/release.py version`が決める. `gradle.properties`の`version`は「次に公開するバージョンの下限」で,機能を足すPRだけが上げる
-
-| `version`と,公開済みの一番大きいタグ | 公開するバージョン |
+| 状態 | 動き |
 | --- | --- |
-| タグが無い | `version` |
-| `version`のほうが大きい | `version` |
-| `version`が同じか小さく,メジャーとマイナーが同じ | タグのパッチ + 1 |
-| `version`が小さく,メジャーかマイナーが違う | エラー |
-| タグの後の変更が`docs/`,`.github/`,`scripts/`,`*.md`,`mise.toml`,`renovate.json`だけ | 公開しない |
+| `version`が公開済みの一番大きいタグより小さい | 失敗する |
+| `v<version>`のリリースが無い (Modのバージョンを上げた) | 新しく作り,全てのjarを載せてlatestにする. 前のバージョンのリリースはそのまま残り,もう更新しない |
+| ある | 作り直すjarを置き換え,要らないjarを消し,本文を書き直す. タグは最初の公開のまま動かさない |
 
-- タグは日付でなく番号で比べる. `v0.1.10`は`v0.1.9`より新しい. `v1.0.0-rc1`のように`v数.数.数`の形でないタグは無視する
-- 本文は`scripts/release.py notes <バージョン>`が作り,後ろにGitHubが作る変更の一覧が付く
-- 全てのjarを載せたdraftを作ってから公開する. 途中で落ちても,一部のjarだけのリリースは公開されない
-- 失敗したら,失敗したジョブだけをやり直す (`gh run rerun <実行のID> --failed`). 全体をやり直すと,タグだけができていたときに「変更なし」になり,何も公開せずに成功する
-- 公開するバージョンと同じタグのdraftは作り直す. 人が作ったものでも消える
-- 試すときは`RELEASE_ENABLED`を設定せずに`gh workflow run release.yml`. 公開はせず,バージョンと本文が実行のまとめに出る. `true`のときに`main`で動かすと公開される
+- 作り直すのは,本文の最後の行の「jarを作ったコミット」からの差を[テスト](#テスト)の表の「Releaseのjar」で合わせたモジュールと,リリースにjarが1つでないモジュール. そのコミットが読めないか,`main`の祖先でなければ全て
+  - モジュールのjarは,前置き`discordbridge-<Modのバージョン>-<ローダー>-<Minecraft>-`で見分ける. 名前の残りは`gradle/mod.gradle.kts`だけが決める
+  - 作り直すものも消すものも無ければ,何もしない (docsだけの変更など)
+- 要らないjar (消したモジュール,古いローダー,古い名前のもの) と,前の実行の残り (`next-`で始まるもの,アップロードの途中のもの) は消す
+- 同じ名前のjarは,`next-<名前>`で上げてから古いものを消し,名前を変える. jarが無いのは入れ替える間だけ
+- ビルドと起動の確認は,作り直すモジュールだけ行う
+- 本文は毎回`scripts/release.py notes`が作り直す. 手で直さない. 本文は最後に書くので,途中で落ちても次の実行が同じものを作り直す
+  - jarの表 (対応するローダー,jar名,sha256),使い方,変更の一覧,jarを作ったコミット
+  - 変更の一覧は,前のタグ (今のバージョンより小さい一番大きいタグ. 無ければ今のバージョンのタグ) から後の,Modのコードを変えたコミットの1行目. merge commitは除く. `dev`に入ったPRも載る
+- `main`へのPRと`minecraft/`のテストでは,`check`のまとめに`scripts/release.py status`がリリースの変わり方を書く. 「同じ名前で中身が替わるjar」は,Modのバージョンが同じまま中身が替わるjar. 要るならバージョンを上げる
+  - `minecraft/`のブランチを作った後に`main`でリリースが更新されると,作ったコミットがブランチの祖先でないので「全て作り直す」と出ることがある. `main`に追いつかせてから見る
+- immutable releasesは使わない. 公開した後にjarを置き換えられなくなるため
+
+試すときと落ちたとき
+
+- `gh workflow run release.yml --ref main -f plan-only=true`: 計画と本文をまとめに出すだけ. ビルドも公開もしない
+- `-f full=true`: 全てのjarを作り直す. 本文の形 (`scripts/release_text.py`) だけを変えたときも,jarが変わるまで本文は古いままなので,これで書き直す
+- `RELEASE_ENABLED`が`true`でなければ,`gh workflow run release.yml`は計画とビルドまでで公開しない. `true`のときに`main`で動かすと公開される
+- 落ちたら,直して次のマージを待つか,`gh workflow run release.yml --ref main`. 本文が前のままなので,同じものを作り直す
+- `main`が先に進んでいたら何もしない. 後の実行が引き継ぐ. 同時には1つずつ動く
+- 新しく作るときは,同じタグのdraftを作り直す. 人が作ったものでも消える
+- 手元では`python3 scripts/release.py status` (と`plan`) で計画を見られる. `gh`で今のリリースを読む. `--release <ファイル>`で,`gh release view --json tagName,isDraft,body,assets`の結果を書き換えたものを渡せる. テストは`python3 -m unittest discover -s scripts` (`check`でも動く)
 
 ## ライセンス
 
