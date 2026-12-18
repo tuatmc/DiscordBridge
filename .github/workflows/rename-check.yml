@@ -1,0 +1,45 @@
+name: rename-check
+on:
+  pull_request:
+    branches: [dev]
+permissions:
+  contents: read
+jobs:
+  rename:
+    if: github.head_ref == 'issue-115'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: test-115-rename-${{ github.run_id }}
+      NOTES: "(#120) 3042bd0012085c9c0a7f4d91a1be6ed29703898e"
+    steps:
+      - name: Create a draft
+        run: |
+          echo old > a.jar
+          echo leftover > next-b.jar
+          gh release create "$TAG" a.jar next-b.jar --draft --target dev --title "$TAG" --notes "$NOTES"
+      - name: Upload, delete and rename
+        run: |
+          set -x
+          echo new > next-a.jar
+          gh release upload "$TAG" next-a.jar
+          gh release view "$TAG" --json assets --jq '.assets[] | [.name, .apiUrl, .state, .digest] | @tsv' | tee assets.tsv
+          old=$(awk -F '\t' '$1 == "a.jar" { print $2 }' assets.tsv)
+          next=$(awk -F '\t' '$1 == "next-a.jar" { print $2 }' assets.tsv)
+          gh api --method DELETE "$old"
+          gh api --method PATCH "$next" -f name=a.jar --jq '.name + " " + .state'
+          gh release view "$TAG" --json assets --jq '.assets[] | [.name, .state] | @tsv'
+          gh release download "$TAG" --pattern a.jar --dir out
+          cat out/a.jar
+      - name: Edit the notes
+        run: |
+          gh release edit "$TAG" --notes "edited $NOTES"
+          id=$(gh release view "$TAG" --json databaseId --jq .databaseId)
+          gh api "repos/$GH_REPO/releases/$id" -H 'Accept: application/vnd.github.html+json' --jq .body_html
+      - name: Delete the draft
+        if: always()
+        run: gh release delete "$TAG" --yes
