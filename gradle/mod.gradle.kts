@@ -99,7 +99,7 @@ configure<BasePluginExtension> {
     libsDirectory = rootProject.layout.buildDirectory.dir("libs")
 }
 
-tasks.withType<Jar>().configureEach {
+tasks.withType<AbstractArchiveTask>().configureEach {
     archiveVersion = "$modVersion-$buildLabel"
 }
 
