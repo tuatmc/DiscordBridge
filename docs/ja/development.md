@@ -155,7 +155,7 @@ mise run test
 | ローダーの更新 (`renovate/main-<ローダー>`) と新しいMinecraftのバージョン (`minecraft/<バージョン>`). botが出す | `main` | CIが通れば自動でsquash. 落ちたら人が直してsquash |
 | 道具の更新 (Gradle,プラグイン,GitHub Actions. `renovate/dev-*`). botが出す | `dev` | CIが通れば自動でsquash. 落ちたら直し,自動で入らなければレビューしてsquash |
 | `dev`を`main`に入れる (`dev` → `main`) | `main` | 人がmerge commit |
-| `main`を`dev`に追いつかせる (`sync/<日付>`) | `dev` | レビューしてmerge commit |
+| `main`を`dev`に追いつかせる (`sync/YYYY-MM-DD`) | `dev` | レビューしてmerge commit |
 
 - Modのコードでないものは,`.github/`,`scripts/`,`docs/`,`*.md`,`renovate.json`,`mise.toml`,`.git*`,`.editorconfig`. これ以外はModのコード (`core/`,各ローダーの`src`,`gradle/`,`*.gradle.kts`,ルートの`gradle.properties`,`LICENSE`など)
 - Modのコードが1つでもあるPRは,`<ローダー>/<Minecraft>/gradle.properties`やdocsを一緒に変えても`dev`に出す
@@ -185,25 +185,25 @@ git push origin <PRのブランチ>
 
 ### `main`を`dev`に追いつかせる
 
-`main`の今のコミットに`sync/<日付>`を作り,`dev`へのPRをmerge commitでマージする. squashしない
+`main`の今のコミットに`sync/YYYY-MM-DD`を作り,`dev`へのPRをmerge commitでマージする. squashしない. 同じ日の2つ目は`sync/YYYY-MM-DD-2`
 
 ```
 git fetch origin
-git push origin origin/main:refs/heads/sync/<日付>
-gh pr create --base dev --head sync/<日付>
+git push origin origin/main:refs/heads/sync/2026-12-18
+gh pr create --base dev --head sync/2026-12-18 --title "mainをdevに追いつかせる (2026-12-18)" --body "merge commitでマージする"
 ```
 
 - 追いつかせるのは,`dev` → `main`のPRを出す前 (必ず) と,`main`の変更が`dev`での作業に要るとき
 - headを`main`にしない. `auto`が`main`にマージするたびにheadが進み,CIが承認待ちになる
-- 衝突したら,同じ`sync/<日付>`で`origin/dev`を取り込んで直す
+- 衝突したら,同じ`sync/YYYY-MM-DD`で`origin/dev`を取り込んで直す
 
 ```
 git fetch origin
-git switch sync/<日付>
+git switch sync/2026-12-18
 git merge origin/dev
 (衝突を直す)
 git commit
-git push origin sync/<日付>
+git push origin sync/2026-12-18
 ```
 
 - 衝突しやすいのは,`.github/workflows/` (`main`は人の変更,`dev`はActionsの更新) と,モジュールの`gradle.properties` (`main`はローダーの行,`dev`は`.min`など隣の行)
@@ -221,23 +221,46 @@ git push origin sync/<日付>
 
 ### テスト
 
-`.github/workflows/test.yml`がPRごとに動く. ビルドする範囲はPRの種類で変わる
+`.github/workflows/test.yml`がPRごとに動く. 整形と検査は全てのPRで行う. ビルドとサーバーの起動の範囲は,上から順に当てはめて決める
 
-| PR | 整形と検査 | ビルドとサーバーの起動 |
+| PR | ビルドとサーバーの起動 |
+| --- | --- |
+| 同じリポジトリの`dev` → `main` | 全モジュール |
+| `renovate/`,`minecraft/`で始まるブランチ | 変わったモジュール |
+| ほかのブランチ → `main` | 変わったモジュール |
+| `gh workflow run test.yml --ref <ブランチ>` | 全モジュール |
+| → `dev` (リポジトリが公開済み) | 変わったモジュール |
+| → `dev` (private) | しない |
+
+「変わったモジュール」は,向き先から分かれた所からの差を,`scripts/modules.py changed <向き先>`が次の表で合わせたもの (`gh workflow run`では向き先を`main`とする). Modのコードの境界はこの表で,`scripts/modules.py`だけに書く. Releaseで作り直すjarも同じ表で決める
+
+| 変えたパス (上から順に) | ビルドとサーバーの起動 | Releaseのjar |
 | --- | --- | --- |
-| 作業ブランチ → `dev` | する | しない |
-| `renovate/`,`minecraft/`で始まるブランチ → `dev` | する | 変わったモジュール |
-| `dev` → `main` | する | 全モジュール |
+| `.github/`,`scripts/`,`docs/config/` (CIとテストが読む) | 各ローダーの一番新しいモジュール | 作り直さない |
+| `docs/`,`*.md`,`renovate.json`,`mise.toml`,`.git*`,`.editorconfig` | しない | 作り直さない |
+| `<ローダー>/<Minecraft>/gradle.properties` | そのモジュール | そのモジュール |
+| ほか (Modのコード) | 全モジュール | 全モジュール |
 
-- `main`へのPRは`dev`からだけ出せる. ほかのブランチからは落ちる
-- 結果は`gate`だけを見ればよい. 必要なジョブが全て通ったときだけ成功する
+- `main`へのPRにModのコードがあると,`check`が落ちる ([PRの行き先](#prの行き先))
+- `dev`への`.github/`,`scripts/`,`docs/config/`だけのPRには,`main`に出すよう注意が出る. `renovate/`と`sync/`のブランチには出ない
+- privateの間は,`dev`へのPRをビルドしない (費用のため). 公開すると自動で「変わったモジュール」になる. 公開前の実行を再実行しても範囲は変わらないので,開き直すかコミットを足す
+- 結果は`gate`だけを見ればよい. 必要なジョブが全て通ったときだけ成功する. `gate`のまとめに向き先と範囲が出る. `main`には必須のチェックが無いので,マージする人がこれを見る (向き先を変えたときは[PRの行き先](#prの行き先))
 - 作業ブランチで全モジュールを確かめるときは`gh workflow run test.yml --ref <ブランチ>`
 - ビルドは`.github/workflows/build.yml`がモジュールごとに並列で行う
   - jarは`jar-<ランタイム>-<バージョン>`に3日,失敗したときのログと報告は`failure-<ランタイム>-<バージョン>`に7日残る
-- 自動で作った更新PR (Renovateと,新しいMinecraftのバージョン) は,通れば`auto`が`dev`にマージし,落ちればPRにコメントする
-  - 人が足したか直した (`--amend`も含む) コミット,`.github/`の変更,250件を超えるコミットがあるPRは自動ではマージしない
-- PRの向き先を変えたときは,閉じて開き直す. 向き先を変えただけではテストが動かず,前の向き先での結果が残る
 - actionはコミットのSHAで固定し,横にバージョンを書く
+
+botのPRは,通れば`auto`がsquashでマージし,落ちればPRにコメントする
+
+| 向き先 | 対象 | 自動でマージする条件 | マージの後 |
+| --- | --- | --- | --- |
+| `main` | Renovateのローダーの更新,新しいMinecraftのバージョン (`minecraft.yml`が`gh workflow run`でテストを動かす) | 変えたのが`<ローダー>/<Minecraft>/gradle.properties`だけ (新しいMinecraftは`docs/`も) | `RELEASE_ENABLED`が`true`なら`release.yml`を動かす. 新しいMinecraftなら`minecraft.yml`も |
+| `dev` | Renovateの道具の更新 | `dev` → `main`のPRが開いていない | - |
+
+- 人が足したか直した (`--amend`も含む) コミットがあるPR,250件を超えるコミットがあるPR,条件に合わないPRは自動ではマージせず,レビューが要るとコメントする
+- `dev` → `main`のPRが開いている間は`dev`へマージせず,コメントする. そのPRが入った後にレビュー担当がマージする. 開いている間に`auto`が`dev`を進めると,そのPRのテストが承認待ちになるため
+- `.github/workflows/`を変えるPRは,`GITHUB_TOKEN`ではマージを断られることがある. 断られたらコメントするので,レビュー担当がマージする
+- `GITHUB_TOKEN`でのマージではpushのworkflowが動かないので,`release.yml`は`auto`が動かす
 
 ### Renovate
 

@@ -13,30 +13,55 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
+      scope: ${{ steps.modules.outputs.scope }}
       modules: ${{ steps.modules.outputs.modules }}
+      kinds: ${{ steps.modules.outputs.kinds }}
     steps:
-      - name: Accept only dev into main
-        if: >-
-          github.base_ref == 'main'
-          && (github.head_ref != 'dev' || github.event.pull_request.head.repo.full_name != github.repository)
-        run: |
-          echo '::error::mainへのPRは, このリポジトリのdevからだけ出せる'
-          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - id: modules
         env:
+          BASE: ${{ github.base_ref || 'main' }}
           SCOPE: >-
-            ${{ github.base_ref == 'main' && 'all'
-            || (startsWith(github.head_ref || github.ref_name, 'minecraft/')
-            || startsWith(github.head_ref || github.ref_name, 'renovate/')) && 'changed'
+            ${{ github.base_ref == 'main' && github.head_ref == 'dev'
+            && github.event.pull_request.head.repo.full_name == github.repository && 'all'
+            || (startsWith(github.head_ref || github.ref_name, 'renovate/')
+            || startsWith(github.head_ref || github.ref_name, 'minecraft/')) && 'changed'
+            || github.base_ref == 'main' && 'changed'
             || github.event_name == 'workflow_dispatch' && 'all'
+            || !github.event.repository.private && 'changed'
             || 'none' }}
         run: |
-          modules=$(python3 scripts/modules.py "$SCOPE")
-          echo "modules=$modules" | tee -a "$GITHUB_OUTPUT"
+          if [ "$SCOPE" = changed ]; then set -- "$BASE"; fi
+          modules=$(python3 scripts/modules.py "$SCOPE" "$@")
+          kinds=$(python3 scripts/modules.py kinds "$BASE")
+          printf 'scope=%s\nmodules=%s\nkinds=%s\n' "$SCOPE" "$modules" "$kinds" | tee -a "$GITHUB_OUTPUT"
+      - name: Keep the Mod code out of main
+        if: >-
+          github.base_ref == 'main'
+          && !(github.event.pull_request.head.repo.full_name == github.repository
+          && (github.head_ref == 'dev' || startsWith(github.head_ref, 'minecraft/')
+          || startsWith(github.head_ref, 'renovate/main-')))
+        env:
+          KINDS: ${{ steps.modules.outputs.kinds }}
+        run: |
+          code=$(jq -r '.mod_code // [] | join(", ")' <<< "$KINDS")
+          if [ -n "$code" ]; then
+            echo "::error::Modのコードの変更はdevに出す: $code"
+            exit 1
+          fi
+      - name: Suggest main for changes outside the Mod code
+        if: >-
+          github.base_ref == 'dev'
+          && !startsWith(github.head_ref, 'renovate/') && !startsWith(github.head_ref, 'sync/')
+        env:
+          KINDS: ${{ steps.modules.outputs.kinds }}
+        run: |
+          if jq -e 'keys == ["test_input"]' <<< "$KINDS" > /dev/null; then
+            echo '::notice::.github/, scripts/, docs/config/ だけの変更はmainに出す'
+          fi
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: python3 -m compileall -q scripts
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -70,8 +95,11 @@ jobs:
           CHECK: ${{ needs.check.result }}
           BUILD: ${{ needs.build.result }}
           MODULES: ${{ needs.check.outputs.modules }}
+          SCOPE: ${{ needs.check.outputs.scope }}
+          TARGET: ${{ github.base_ref || format('なし ({0})', github.event_name) }}
         run: |
           echo "check=$CHECK build=$BUILD modules=$MODULES"
+          echo "向き先: $TARGET. 範囲: ${SCOPE:-不明} ${MODULES}" >> "$GITHUB_STEP_SUMMARY"
           [ "$CHECK" = success ]
           if [ "$MODULES" = '[]' ]; then [ "$BUILD" = skipped ]; else [ "$BUILD" = success ]; fi
 
@@ -80,7 +108,7 @@ jobs:
     if: >-
       !cancelled()
       && (needs.gate.result == 'success' || needs.gate.result == 'failure')
-      && ((github.event_name == 'pull_request' && github.base_ref == 'dev'
+      && ((github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.login == 'renovate[bot]')
       || (github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
@@ -94,6 +122,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      BASE: ${{ github.base_ref || 'main' }}
       BRANCH: ${{ github.head_ref || github.ref_name }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -102,7 +131,7 @@ jobs:
         env:
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          number=${NUMBER:-$(gh pr list --head "$BRANCH" --base dev --state open --json number,isCrossRepository \
+          number=${NUMBER:-$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number,isCrossRepository \
             --jq 'map(select(.isCrossRepository | not))[0].number // empty')}
           [ -n "$number" ]
           echo "number=$number" >> "$GITHUB_OUTPUT"
@@ -112,10 +141,11 @@ jobs:
           NUMBER: ${{ steps.pr.outputs.number }}
         run: gh pr comment "$NUMBER" --edit-last --create-if-none --body "CIが落ちた. 直しが要る. $RUN_URL"
       - id: changes
-        name: Check that only the bot made the changes
+        name: Check that only the bot changed the files it may change
         if: needs.gate.result == 'success' && needs.check.outputs.modules != '' && needs.check.outputs.modules != '[]'
         env:
           NUMBER: ${{ steps.pr.outputs.number }}
+          KINDS: ${{ needs.check.outputs.kinds }}
           BOT_COMMIT: >-
             ${{ github.event_name == 'pull_request'
             && '.author.login == "renovate[bot]" and .committer.login == "web-flow" and .commit.verification.verified'
@@ -123,10 +153,20 @@ jobs:
         run: |
           total=$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq .commits)
           bot=$(gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/commits" --jq ".[] | select($BOT_COMMIT) | .sha")
-          workflows=$(gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/files" \
-            --jq '.[] | select([.filename, .previous_filename // ""] | any(startswith(".github/"))) | .filename')
-          if [ "$(wc -w <<< "$bot")" = "$total" ] && [ -z "$workflows" ]; then review=false; else review=true; fi
+          others=
+          if [ "$BASE" = main ]; then
+            others=$(jq -r --arg branch "$BRANCH" 'del(.module_settings) | .not_code |= [.[]? | select(
+              ($branch | startswith("minecraft/")) and startswith("docs/") | not)] | .[][]' <<< "$KINDS")
+          fi
+          if [ "$(wc -w <<< "$bot")" = "$total" ] && [ -z "$others" ]; then review=false; else review=true; fi
           echo "review=$review" >> "$GITHUB_OUTPUT"
+      - id: dev-to-main
+        name: Find the pull request from dev to main
+        if: steps.changes.outputs.review == 'false' && github.base_ref == 'dev'
+        run: |
+          number=$(gh pr list --head dev --base main --state open --json number,isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not))[0].number // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
       - name: Ask for a review
         if: steps.changes.outputs.review == 'true'
         env:
@@ -134,10 +174,27 @@ jobs:
         run: >-
           gh pr comment "$NUMBER" --edit-last --create-if-none
           --body "CIは通った. 自動ではマージしないので, レビューが要る. $RUN_URL"
-      - name: Merge
-        if: steps.changes.outputs.review == 'false'
+      - name: Wait for dev to be merged into main
+        if: steps.dev-to-main.outputs.number != ''
         env:
           NUMBER: ${{ steps.pr.outputs.number }}
+          DEV_TO_MAIN: ${{ steps.dev-to-main.outputs.number }}
+        run: >-
+          gh pr comment "$NUMBER" --edit-last --create-if-none
+          --body "CIは通った. dev → mainのPR (#$DEV_TO_MAIN) が開いているので, それが入った後にレビュー担当がマージする. $RUN_URL"
+      - name: Merge
+        if: steps.changes.outputs.review == 'false' && steps.dev-to-main.outputs.number == ''
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+          KINDS: ${{ needs.check.outputs.kinds }}
+          RELEASE_ENABLED: ${{ vars.RELEASE_ENABLED }}
         run: |
-          gh pr merge "$NUMBER" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+          if ! gh pr merge "$NUMBER" --squash --delete-branch --match-head-commit "$HEAD_SHA"; then
+            if jq -e '.test_input // [] | any(startswith(".github/workflows/"))' <<< "$KINDS" > /dev/null; then
+              gh pr comment "$NUMBER" --edit-last --create-if-none \
+                --body "CIは通った. workflowを変えるので自動ではマージできなかった. レビュー担当がマージする. $RUN_URL"
+            fi
+            exit 1
+          fi
+          if [ "$BASE" = main ] && [ "$RELEASE_ENABLED" = true ]; then gh workflow run release.yml --ref main; fi
           case "$BRANCH" in minecraft/*) gh workflow run minecraft.yml ;; esac
