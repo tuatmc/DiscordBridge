@@ -16,7 +16,7 @@ SHA256 = "sha256:"
 
 
 class Jar(NamedTuple):
-    """本文の表に載せるjar. sha256は作る前なら空."""
+    """本文の表に載せるjar. sha256は分からなければ空."""
 
     name: str
     sha256: str
@@ -106,7 +106,8 @@ def usage_section(has_beta):
     lines = [
         "## 使い方",
         "",
-        "- ローダーとMinecraftに合うjarを1つ, サーバーの`mods`に入れる. サーバーだけに入れればよく, クライアントには要らない",
+        "- ローダーとMinecraftに合うjarを1つ, サーバーの`mods`に入れる. "
+        "サーバーだけに入れればよく, クライアントには要らない",
         "- FabricにはFabric APIも要る",
         "- Fabricのjarは Night Config (LGPL-3.0) を含む. "
         "バージョンとソースの場所はjarの中の`licenses/night-config/NOTICE.txt`にある",
