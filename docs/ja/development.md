@@ -122,6 +122,80 @@ mise run test
 - NeoForge 26.2 / 26.1.2 のサーバーは,Fabric APIを入れたクライアントが参加すると落ちることがある. NeoForge側の問題で,このModが無くても起こる. Modなしのクライアントでは,30回試して落ちなかった (条件は [#19](https://github.com/tuatmc/DiscordBridge/issues/19#issuecomment-7750016118))
 - NeoForge 26.4 (26.4.0.34-betaで確認) のサーバーは,Modなしのクライアントの参加を途中で切ることがある. サーバーは落ちず,入り直せば参加できる. NeoForge側の問題で,このModが無くても12回中6回起こった ([#79](https://github.com/tuatmc/DiscordBridge/issues/79))
 
+## 開発の流れ
+
+- ブランチは`main`,`dev`,作業ブランチ,botのブランチを使う. デフォルトブランチは`main`
+- `dev`にはいつでもリリースできるものだけを入れる. `main`に入るとReleasesのjarが更新される
+- Modのバージョン (ルートの`gradle.properties`の`version`) は人が決める. 機能が変わるときだけ上げ,頼まれない限りPRでは変えない
+
+### PRの行き先
+
+作業ブランチは行き先のブランチから作る
+
+| 変更 | 行き先 | マージ |
+| --- | --- | --- |
+| Modのコード. 一緒に変えるdocsも同じPRに入れる | `dev` | レビューしてsquash |
+| Modのコードでない変更. `<ローダー>/<Minecraft>/gradle.properties`だけの変更も含む | `main` | 人がsquash |
+| ローダーの更新 (`renovate/main-<ローダー>`) と新しいMinecraftのバージョン (`minecraft/<バージョン>`). botが出す | `main` | CIが通れば自動でsquash. 落ちたら人が直してsquash |
+| 道具の更新 (Gradle,プラグイン,GitHub Actions. `renovate/dev-*`). botが出す | `dev` | CIが通れば自動でsquash. 落ちたら直し,自動で入らなければレビューしてsquash |
+| `dev`を`main`に入れる (`dev` → `main`) | `main` | 人がmerge commit |
+| `main`を`dev`に追いつかせる (`sync/<日付>`) | `dev` | レビューしてmerge commit |
+
+- Modのコードでないものは,`.github/`,`scripts/`,`docs/`,`*.md`,`renovate.json`,`mise.toml`,`.git*`,`.editorconfig`. これ以外はModのコード (`core/`,各ローダーの`src`,`gradle/`,`*.gradle.kts`,ルートの`gradle.properties`,`LICENSE`など)
+- Modのコードが1つでもあるPRは,`<ローダー>/<Minecraft>/gradle.properties`やdocsを一緒に変えても`dev`に出す
+- `main`へのPRにModのコードがあると,CIが落ちる. 例外は,同じリポジトリの`dev`と,botのブランチ (`minecraft/`,`renovate/main-`)
+- `dev`へのPRは`gh pr create --base dev`のように向き先を指定する. 指定しないと`main`に向く
+- 向き先を変えたときは,閉じて開き直す. 向き先を変えただけではCIが動かず,前の向き先の結果が残る
+- PRの本文に`Closes #<番号>`を書く. `dev`へのマージではIssueが自動で閉じないので,マージした人が閉じる
+
+### botのPRの直し
+
+ローダーの更新 (`renovate/main-<ローダー>`) と新しいMinecraftのバージョン (`minecraft/<バージョン>`) のPRが落ちたら,そのPRのブランチに直しを足して`main`に入れる. Modのコードの直しも,道具 (`gradle/libs.versions.toml`のLoom,ForgeGradle,ModDevGradle) の直しも同じ
+
+```
+git fetch origin
+git switch <PRのブランチ>
+(直す)
+git commit
+git push origin <PRのブランチ>
+```
+
+- 新しいコミットを足す. 前のコミットを直す (`--amend`など) と,Renovateが上書きする
+- 人のコミットがあるブランチは,Renovateが更新しなくなり,`auto`もマージしない. 確かめて人がsquashでマージする
+- 機能は変わらないので,Modのバージョンは上げない
+- マージする前に,`check`のまとめ (`release.py status`) で,同じ名前のまま中身が替わるjarを確かめる
+- マージすれば,次の更新は新しいPRになる. マージした後は,`main`を`dev`に追いつかせて (下),`dev`での作業と合わせる
+- ローダーのPRは,同じローダーの全てのMinecraftで1つのブランチ. 直している間は,同じローダーのほかのMinecraftの更新も止まる. 長引くときは,急いで直してマージするか,PRを閉じて落ちるモジュールを`renovate.json`で止める
+
+### `main`を`dev`に追いつかせる
+
+`main`の今のコミットに`sync/<日付>`を作り,`dev`へのPRをmerge commitでマージする. squashしない
+
+```
+git fetch origin
+git push origin origin/main:refs/heads/sync/<日付>
+gh pr create --base dev --head sync/<日付>
+```
+
+- 追いつかせるのは,`dev` → `main`のPRを出す前 (必ず) と,`main`の変更が`dev`での作業に要るとき
+- headを`main`にしない. `auto`が`main`にマージするたびにheadが進み,CIが承認待ちになる
+- 衝突したら,同じ`sync/<日付>`で`origin/dev`を取り込んで直す
+
+```
+git fetch origin
+git switch sync/<日付>
+git merge origin/dev
+(衝突を直す)
+git commit
+git push origin sync/<日付>
+```
+
+- 衝突しやすいのは,`.github/workflows/` (`main`は人の変更,`dev`はActionsの更新) と,モジュールの`gradle.properties` (`main`はローダーの行,`dev`は`.min`など隣の行)
+
+### `dev`を`main`に入れる
+
+作業がいくつか`dev`に入ったら,`main`を`dev`に追いつかせてから (上),`dev` → `main`のPRを出す. フルテストが通ったら,人がmerge commitでマージする. squashしない
+
 ## CI/CD
 
 - GitHub ActionsでCI/CDを行う. miseは使わず,`./gradlew`で動かす
