@@ -1,38 +1,40 @@
 [tools]
 java = ["temurin-25.0.5.1+2.0.LTS", "temurin-21.0.13.1+2.0.LTS"]
-gradle = "9.9.4"
 
 [env]
 JDK_21 = { value = "{{ tools.java[1].path }}", tools = true }
 
 [tasks.setup]
 description = "全バージョンのMinecraftと依存を用意する"
-run = "gradle classes testClasses"
+run = "./gradlew classes testClasses"
+run_windows = "gradlew.bat classes testClasses"
 
 [tasks.client]
 description = "開発用のクライアントを起動する"
 usage = 'arg "<target>" help="例: Fabric:26.3"'
 raw = true
-run = 'gradle --console=plain ":${usage_target}:runClient"'
-run_windows = 'gradle --console=plain ":%usage_target%:runClient"'
+run = './gradlew --console=plain ":${usage_target}:runClient"'
+run_windows = 'gradlew.bat --console=plain ":%usage_target%:runClient"'
 
 [tasks.server]
 description = "開発用の専用サーバーを起動する"
 usage = 'arg "<target>" help="例: Fabric:26.3"'
 raw = true
-run = 'gradle --console=plain ":${usage_target}:runServer"'
-run_windows = 'gradle --console=plain ":%usage_target%:runServer"'
+run = './gradlew --console=plain ":${usage_target}:runServer"'
+run_windows = 'gradlew.bat --console=plain ":%usage_target%:runServer"'
 
 [tasks.format]
 description = "ソースを整形する"
-run = "gradle spotlessApply"
+run = "./gradlew :spotlessApply"
+run_windows = "gradlew.bat :spotlessApply"
 
 [tasks.build]
 description = "整形と検査をして全てビルドする. 指定すればそのバージョンだけをビルドする"
 usage = 'arg "[target]" help="例: Fabric:26.3"'
-run = 'if [ -n "${usage_target:-}" ]; then gradle ":${usage_target}:assemble"; else gradle spotlessApply && gradle build; fi'
-run_windows = 'if defined usage_target (gradle ":%usage_target%:assemble") else (gradle spotlessApply && gradle build)'
+run = 'if [ -n "${usage_target:-}" ]; then ./gradlew ":${usage_target}:assemble"; else ./gradlew :spotlessApply && ./gradlew build; fi'
+run_windows = 'if defined usage_target (gradlew.bat ":%usage_target%:assemble") else (gradlew.bat :spotlessApply && gradlew.bat build)'
 
 [tasks.test]
 description = "テストを実行する"
-run = "gradle test"
+run = "./gradlew test"
+run_windows = "gradlew.bat test"

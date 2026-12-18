@@ -19,6 +19,20 @@ mise run test
 - `mise run build`は, 指定がなければすべてをビルド
   - 指定するとそのバージョンだけをビルドし, ソースの整形と検査は行わない
 
+### miseなしでビルド
+
+- GradleはWrapper (`gradlew`, `gradlew.bat`) が入れるので, miseに入れなくてよい
+  - バージョンは`gradle/wrapper/gradle-wrapper.properties`に, 配布物のSHA-256とともに書く
+- JDK 25を`JAVA_HOME`に, JDK 21を環境変数`JDK_21`に指定すればよい
+
+```
+./gradlew build
+./gradlew :Fabric:26.3:assemble
+```
+
+- Windowsは`gradlew.bat`を使う
+- `mise run`のタスクは, 内部で`gradlew`を呼ぶ
+
 ## ディレクトリ
 
 - coreプログラムとそれぞれのランタイムのディレクトリがあり, 各ランタイムのディレクトリに各バージョンがある
@@ -39,48 +53,158 @@ mise run test
 | --- | --- |
 | `core/src/main` | DiscordBridgeのコードでMinecraftを参照しない |
 | `core/src/minecraft` | Minecraftを参照して,ランタイムに触れないコードとリソース. |
-| `core/src/minecraft-<バージョン>` | 上のうち,Minecraftのバージョンで違うコードとリソース.どのバージョンにも同じクラス名で置く |
+| `core/src/minecraft-<バージョン>` | 上のうち,そのMinecraftのバージョン以降で違うコードとリソース |
 | `<ランタイム>/src` | バージョンで変わらない,ランタイムに触れるコードとリソース. |
-| `<ランタイム>/<バージョン>/src` | バージョンで違う,ランタイムに触れるコード |
+| `<ランタイム>/<バージョン>/src` | そのバージョン以降で違う,ランタイムに触れるコードとリソース |
+| `<ランタイム>/<バージョン>/gradle.properties` | そのバージョンで使うJDKとローダーのバージョン |
+| `Fabric/src/test` | 共有するコードのテスト |
 
-- バージョンで違うコードは小さいクラスに分け,中身が同じバージョンがあってもそれぞれに置く
-  - mixinは,引数の型や数が違うものだけを各バージョンに置く
+### 対応するバージョン
+
+- `<ランタイム>/<バージョン>/gradle.properties`があれば,それが対応するバージョンになる.一覧はほかに書かない
+  - ランタイムごとにバージョンの数が違ってよい
+
+| キー | 意味 |
+| --- | --- |
+| `java-version` | 使うJDK |
+| `obfuscated` | Minecraftが難読化されていれば`true`.FabricとForgeの1.21.1だけに書く |
+| `fabric-loader`,`fabric-api`,`forge`,`neoforge` | ビルドに使うバージョン |
+| 上の名前 + `.min` | 利用者に求める最低のバージョン.ビルドに使うバージョンと同じ形で書く.jarのメタデータに入る |
+
+- 値の形が違うときと,`.min`がビルドに使うバージョンより新しいときは,ビルドが失敗する
+- 一時的に変えて試すときは`-P`で上書きする (例: `./gradlew :Forge:26.3:build -Pforge.min=26.3-66.1.12`)
+
+### バージョンで違うコード
+
+- バージョンのディレクトリには,1つ前のバージョンから変わったファイルだけを置く.無いファイルは,1つ前のバージョンのものを使う
+  - 例: `core/src/minecraft-26.1.2`にあって`core/src/minecraft-26.3`に無いクラスは,26.3でも26.1.2のものを使う
+  - 同じパスのファイルは,一番新しいバージョンのものだけをコンパイルする
+- バージョンで違うコードは小さいクラスに分け,違いが始まるバージョンに同じクラス名で置く
+  - 共有のディレクトリにあるファイルと同じパスには置かない.共有のコードがバージョンで変わったら,変わる所をクラスに切り出し,一番古いバージョンと変わったバージョンに置く
+  - mixinは,引数の型や数が違うものだけをバージョンのディレクトリに置く
+- 古いバージョンを外すときは,新しいバージョンが使い続けるファイルを次のバージョンへ移す
+- IntelliJ IDEAはファイルごとの除外を取り込まないので,使われない古いバージョンのクラスも重複して見えることがある.ビルドには影響しない
+  - 使われるのは,そのモジュールのバージョン以前で一番新しいバージョンのファイル
+  - Gradleの`eclipse`プラグインが作る設定には除外が入る.VS Codeでの見え方は確かめていない
+
+### 共通のこと
+
 - mixinのクラスは`dev.sugawa.discordbridge.mixin`に置く. 設定ファイル (`discordbridge.mixins.json`) はビルド時に作るので書かない
-- 上の共有のディレクトリの読み込みなど,ランタイムに共通のビルドの設定は`gradle/mod.gradle.kts`に置く
+- 共有とバージョンのディレクトリの読み込みなど,ランタイムに共通のビルドの設定は`gradle/mod.gradle.kts`に置く
 - 共有するコードはJava 21の構文で書く
-- 共有するコードのテストは,重複して実行しないように`Fabric/26.3`だけに置く
-- 整形と検査は,ファイルがある`core`,ランタイム,バージョンのモジュールで1回だけ行う
-- Minecraft,Fabric API,Fabric Loader,Forge,NeoForgeの版は`gradle/libs.versions.toml`にバージョンごとに書く
+- 共有するコードのテストは,重複して実行しないように,Fabricの一番新しいバージョンだけで動かす
+- 整形と検査は,ルートの`:spotlessCheck`と`:lint`がすべてのモジュールの`src`をまとめて見る
+- ビルドの道具とライブラリのバージョンは`gradle/libs.versions.toml`に書く
 
 ## 対応バージョン
 
 | ランタイム | 対応バージョン | 対応 |
 | --- | --- | --- |
-| Fabric | 26.3 | 対応 |
+| Fabric | 26.4 | 対応 |
+| .. | 26.3 | 対応 |
 | .. | 26.2 | 対応 |
 | .. | 26.1.2 | 対応 |
 | .. | 1.21.1 | 対応 |
-| Forge | 26.3 | 対応 |
+| Forge | 26.4 | 対応 |
+| .. | 26.3 | 対応 |
 | .. | 26.2 | 対応 |
 | .. | 26.1.2 | 対応 |
 | .. | 1.21.1 | 対応 |
-| NeoForge | 26.3 | 対応 |
+| NeoForge | 26.4 | 対応 |
+| .. | 26.3 | 対応 |
 | .. | 26.2 | 対応 |
 | .. | 26.1.2 | 対応 |
 | .. | 1.21.1 | 対応 |
 
+- ローダーがベータ版のバージョンは,Releasesの表に書く
 - Fabric版はFabric APIが必要
 - サーバー専用のModで,クライアントに入れる必要はない
 - NeoForge 26.2 / 26.1.2 のサーバーは,Fabric APIを入れたクライアントが参加すると落ちることがある. NeoForge側の問題で,このModが無くても起こる. Modなしのクライアントでは,30回試して落ちなかった (条件は [#19](https://github.com/tuatmc/DiscordBridge/issues/19#issuecomment-7750016118))
+- NeoForge 26.4 (26.4.0.34-betaで確認) のサーバーは,Modなしのクライアントの参加を途中で切ることがある. サーバーは落ちず,入り直せば参加できる. NeoForge側の問題で,このModが無くても12回中6回起こった ([#79](https://github.com/tuatmc/DiscordBridge/issues/79))
 
 ## CI/CD
 
-- GitHub ActionsでCI/CDを行う
-- リンターも行う
-- ビルドはGitHub Actionsで行う
-  - Release にビルド済みのjarをアップロードする
+- GitHub ActionsでCI/CDを行う. miseは使わず,`./gradlew`で動かす
+- Release にビルド済みのjarをアップロードする
 - Modのランタイムの新しいバージョンがでたらrenovateでPRを作る
   - ビルドが通らなければそのrenovateが作ってきたPRのブランチで作業する
+
+### テスト
+
+`.github/workflows/test.yml`がPRごとに動く. ビルドする範囲はPRの種類で変わる
+
+| PR | 整形と検査 | ビルドとサーバーの起動 |
+| --- | --- | --- |
+| 作業ブランチ → `dev` | する | しない |
+| `renovate/`,`minecraft/`で始まるブランチ → `dev` | する | 変わったモジュール |
+| `dev` → `main` | する | 全モジュール |
+
+- `main`へのPRは`dev`からだけ出せる. ほかのブランチからは落ちる
+- 結果は`gate`だけを見ればよい. 必要なジョブが全て通ったときだけ成功する
+- 作業ブランチで全モジュールを確かめるときは`gh workflow run test.yml --ref <ブランチ>`
+- ビルドは`.github/workflows/build.yml`がモジュールごとに並列で行う
+  - jarは`jar-<ランタイム>-<バージョン>`に3日,失敗したときのログと報告は`failure-<ランタイム>-<バージョン>`に7日残る
+- 自動で作った更新PR (Renovateと,新しいMinecraftのバージョン) は,通れば`auto`が`dev`にマージし,落ちればPRにコメントする
+  - 人が足したか直した (`--amend`も含む) コミット,`.github/`の変更,250件を超えるコミットがあるPRは自動ではマージしない
+- PRの向き先を変えたときは,閉じて開き直す. 向き先を変えただけではテストが動かず,前の向き先での結果が残る
+- actionはコミットのSHAで固定し,横にバージョンを書く
+
+### Renovate
+
+MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれるのは`main`のものだけ. PRは`dev`に出る
+
+| PR | ブランチ | 対象 | いつ |
+| --- | --- | --- | --- |
+| Fabric | `renovate/fabric` | `Fabric/*/gradle.properties`の`fabric-api`と`fabric-loader` | Mendが動くたび |
+| Forge | `renovate/forge` | `Forge/*/gradle.properties`の`forge` | 同上 |
+| NeoForge | `renovate/neoforge` | `NeoForge/*/gradle.properties`の`neoforge` | 同上 |
+| tools | `renovate/tools` | Gradleのプラグイン,JUnit,Night Config,整形と検査 | 毎月1日. 公開から7日たったものだけ |
+| Gradle | `renovate/gradle` | Wrapper | 同上 |
+| GitHub Actions | `renovate/github-actions` | actionのSHA | 同上 |
+
+- Fabric API,Forge,NeoForgeは,同じMinecraftのバージョンの中だけで上げる. Fabric Loaderは全モジュールが同じ値に上がる. NeoForgeは今がベータのときだけ,ベータも候補にする
+- `.min`の行 (利用者に求める最低のバージョン) は上げない. 最低のバージョンでCIが落ちたときだけ人が上げる
+- 上げないもの: gsonとslf4j (Minecraft 1.21.1が同梱するバージョンに合わせている),`mise.toml`のJDK
+- tools,Gradle,GitHub Actionsは,メジャーバージョンが上がる更新が`renovate/major-tools`のように別のPRになる. ローダーは分けない
+- PRのマージはテストの`auto`が行う. GitHub Actionsの更新だけは`.github/`を変えるので,人がレビューしてマージする
+- 設定を変えたら`renovate-config-validator --strict`で確かめる
+
+### 新しいMinecraftのバージョン
+
+`.github/workflows/minecraft.yml`が6時間ごとに配布元を確かめ,`dev`へのPR (`minecraft/<バージョン>`) を作る. すぐ確かめるときは`gh workflow run minecraft.yml`
+
+- 足すのは,正式版のMinecraftにローダーが対応したランタイムだけ. 後から別のローダーが対応したら,マージ前ならPRを作り直し,マージ後なら新しいPRを作る
+- PRは一度に1つ,一番古いバージョンから
+- 変えるのは`gradle.properties`と[対応バージョン](#対応バージョン)の表だけで,`scripts/add_minecraft.py`が書く. `.min`はビルドに使うバージョンと同じ値. NeoForgeは正式版が無ければベータ版を使う
+- 通れば自動で`dev`に入る. 落ちたら同じブランチで直し,レビューしてマージする. 人のコミットがあるブランチは作り直さない. PRが無いのにコミットが残っているときだけ実行に警告を出すので,確かめて,要るならPRを出してマージし,要らなければブランチを消す. マージ済みで残ったブランチは,先頭がマージしたコミットのままなら上書きする
+- 対応しないバージョンは,PRをマージせずに閉じる. 戻すときはそのPRを開き直す
+- 配布元の応答がおかしいときは,何も変えずに失敗する. 続くときは`scripts/add_minecraft.py`を手元で動かして調べる
+
+`RELEASE_ENABLED`が`true`なら,公開済みのjarで足りなくなったときに`dev` → `main`のPRも作る. 見るのはモジュールの増減,`.min`,ベータ版から正式版への変化だけ (`scripts/modules.py release-diff origin/main origin/dev`)
+
+- テストは承認待ちになる. 「Approve workflows to run」を押し,通ったらマージする
+- 今は公開しないなら閉じる. 同じ題のPRはもう作らない
+
+### リリース
+
+`main`にマージすると`.github/workflows/release.yml`が全モジュールをビルドし直し,起動を確かめてからReleasesに載せる. リポジトリ変数`RELEASE_ENABLED`が`true` (小文字) でなければ公開しない
+
+- バージョンは`scripts/release.py version`が決める. `gradle.properties`の`version`は「次に公開するバージョンの下限」で,機能を足すPRだけが上げる
+
+| `version`と,公開済みの一番大きいタグ | 公開するバージョン |
+| --- | --- |
+| タグが無い | `version` |
+| `version`のほうが大きい | `version` |
+| `version`が同じか小さく,メジャーとマイナーが同じ | タグのパッチ + 1 |
+| `version`が小さく,メジャーかマイナーが違う | エラー |
+| タグの後の変更が`docs/`,`.github/`,`scripts/`,`*.md`,`mise.toml`,`renovate.json`だけ | 公開しない |
+
+- タグは日付でなく番号で比べる. `v0.1.10`は`v0.1.9`より新しい. `v1.0.0-rc1`のように`v数.数.数`の形でないタグは無視する
+- 本文は`scripts/release.py notes <バージョン>`が作り,後ろにGitHubが作る変更の一覧が付く
+- 全てのjarを載せたdraftを作ってから公開する. 途中で落ちても,一部のjarだけのリリースは公開されない
+- 失敗したら,失敗したジョブだけをやり直す (`gh run rerun <実行のID> --failed`). 全体をやり直すと,タグだけができていたときに「変更なし」になり,何も公開せずに成功する
+- 公開するバージョンと同じタグのdraftは作り直す. 人が作ったものでも消える
+- 試すときは`RELEASE_ENABLED`を設定せずに`gh workflow run release.yml`. 公開はせず,バージョンと本文が実行のまとめに出る. `true`のときに`main`で動かすと公開される
 
 ## ライセンス
 
@@ -395,12 +519,15 @@ ignore_bot = true # DiscordのBotのメッセージを無視するか
   - `bottoken remove` と `channel remove` は,通知を送ってから設定を消す
 - `bottoken` はサーバーのコンソール (RCONを含む) からは常に実行でき,プレイヤーは`allow_player_setup_bot_token`が`true`のときだけ実行できる
   - コンソールは,実行元にエンティティがなく,権限レベルが4のもの.コマンドブロックなど,コンソールでもプレイヤーでもない実行元には許可しない
+  - コンソールかプレイヤーが直接打ったものだけ.コマンドブロック,看板,functionからは,`execute as`でプレイヤーを実行元にしても,コンソールが`function`を実行しても断る (`CommandOrigin`)
+    - チャット,本,ダイアログのクリックは,クライアントがプレイヤーのコマンドとして送り,打ったものと区別できないので断らない
   - プレイヤーは,ほかのコマンドと同じく`op_permission`を満たす人だけ.`false`のときは,`true`にする方法をエラーで表示する
   - `allow_player_setup_bot_token`はコマンドで変えられない.Configファイルを直接編集し,`reload`で反映する
   - `false`がデフォルトなのは,プレイヤーが打つと,クライアントの`command_history.txt`にトークンが残るため
   - トークンは,コマンドの結果にもログにも出さない
     - Minecraftの構文エラーは入力を表示するので,打ち間違いには代わりに使い方を表示する.コンソールでは全てのコマンド,プレイヤーでは`bottoken`の下だけ
     - プレイヤーのほかの打ち間違いは構文エラーのままにする.本人の画面にだけ出て,ログには出ない
+    - Minecraft 26.4以降は,構文解析のときに実行元の権限しか分からない (`PermissionProviderCheck`).権限レベル4のプレイヤーはコンソールと区別できないので,ほかの打ち間違いにも使い方を表示する.コマンドを実行してよいかは,どのバージョンでも実行時に確かめる
 - `reload` は手動でconfigファイルを編集したときに使う
 - `help` で表示される言語はとりあえず英語
 

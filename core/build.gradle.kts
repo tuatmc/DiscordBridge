@@ -33,7 +33,7 @@ abstract class GenerateModVersion : DefaultTask() {
 
             /** ビルド時に gradle.properties から作られる. */
             public final class ModVersion {
-                /** Modの版. */
+                /** Modのバージョン. */
                 public static final String VALUE = "${modVersion.get()}";
 
                 private ModVersion() {}

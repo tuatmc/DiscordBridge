@@ -8,12 +8,10 @@ subprojects {
     apply(plugin = "net.neoforged.moddev")
     apply(from = rootProject.file("gradle/mod.gradle.kts"))
 
-    @Suppress("UNCHECKED_CAST")
-    val pinnedVersions = extra["pinnedVersions"] as Map<String, String>
     val main = the<SourceSetContainer>().named("main")
 
     configure<NeoForgeExtension> {
-        version = pinnedVersions["neoforge"]
+        version = property("neoforge").toString()
         runs {
             register("client") { client() }
             register("server") {

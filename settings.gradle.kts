@@ -13,7 +13,7 @@ rootProject.name = "DiscordBridge"
 include("core")
 
 for (runtime in listOf("Fabric", "Forge", "NeoForge")) {
-    for (minecraft in listOf("26.3", "26.2", "26.1.2", "1.21.1")) {
-        include("$runtime:$minecraft")
-    }
+    rootDir.resolve(runtime)
+        .listFiles { directory -> directory.resolve("gradle.properties").isFile }
+        ?.forEach { include("$runtime:${it.name}") }
 }

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "baseBranchPatterns": ["dev"],
+  "enabledManagers": ["custom.regex", "gradle", "gradle-wrapper", "github-actions"],
+  "timezone": "Asia/Tokyo",
+  "dependencyDashboard": { "enabled": false },
+  "automerge": false,
+  "prHourlyLimit": 0,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Forge/[^/]+/gradle\\.properties$/"],
+      "matchStrings": ["(?:^|\\n)forge=(?<currentValue>\\S+)"],
+      "depNameTemplate": "net.minecraftforge:forge",
+      "datasourceTemplate": "maven",
+      "registryUrlTemplate": "https://maven.minecraftforge.net/",
+      "versioningTemplate": "regex:^(?<compatibility>\\d+(?:\\.\\d+)+)-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^NeoForge/[^/]+/gradle\\.properties$/"],
+      "matchStrings": ["(?:^|\\n)neoforge=(?<currentValue>\\S+)"],
+      "depNameTemplate": "net.neoforged:neoforge",
+      "datasourceTemplate": "maven",
+      "registryUrlTemplate": "https://maven.neoforged.net/releases/",
+      "versioningTemplate": "regex:^(?<compatibility>\\d+\\.\\d+(?:\\.\\d+)?)\\.(?<patch>\\d+)(?<prerelease>-beta)?$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Fabric/[^/]+/gradle\\.properties$/"],
+      "matchStrings": ["(?:^|\\n)fabric-api=(?<currentValue>\\S+)"],
+      "depNameTemplate": "net.fabricmc.fabric-api:fabric-api",
+      "datasourceTemplate": "maven",
+      "registryUrlTemplate": "https://maven.fabricmc.net/",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+(?<compatibility>\\d+(?:\\.\\d+)+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Fabric/[^/]+/gradle\\.properties$/"],
+      "matchStrings": ["(?:^|\\n)fabric-loader=(?<currentValue>\\S+)"],
+      "depNameTemplate": "net.fabricmc:fabric-loader",
+      "datasourceTemplate": "maven",
+      "registryUrlTemplate": "https://maven.fabricmc.net/",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^gradle/libs\\.versions\\.toml$/"],
+      "matchStrings": ["\\npalantir-java-format = \"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "com.palantir.javaformat:palantir-java-format",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^gradle/libs\\.versions\\.toml$/"],
+      "matchStrings": ["\\ncheckstyle = \"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "com.puppycrawl.tools:checkstyle",
+      "datasourceTemplate": "maven"
+    }
+  ],
+  "packageRules": [
+    { "matchManagers": ["gradle", "gradle-wrapper", "custom.regex"], "groupName": "tools", "schedule": ["* * 1 * *"], "minimumReleaseAge": "7 days" },
+    { "matchManagers": ["gradle-wrapper"], "groupName": "Gradle" },
+    { "matchManagers": ["github-actions"], "groupName": "GitHub Actions", "schedule": ["* * 1 * *"], "minimumReleaseAge": "7 days" },
+    { "matchPackageNames": ["net.minecraftforge:forge", "net.neoforged:neoforge", "net.fabricmc:fabric-loader", "net.fabricmc.fabric-api:fabric-api"], "schedule": ["at any time"], "minimumReleaseAge": null, "respectLatest": false, "separateMajorMinor": false },
+    { "matchPackageNames": ["net.minecraftforge:forge"], "groupName": "Forge" },
+    { "matchPackageNames": ["net.neoforged:neoforge"], "groupName": "NeoForge" },
+    { "matchPackageNames": ["net.fabricmc:fabric-loader", "net.fabricmc.fabric-api:fabric-api"], "groupName": "Fabric" },
+    { "matchPackageNames": ["net.neoforged:neoforge"], "matchCurrentValue": "/-beta$/", "ignoreUnstable": false },
+    { "matchPackageNames": ["net.fabricmc.fabric-loom**"], "respectLatest": false },
+    { "matchPackageNames": ["com.google.code.gson:gson", "org.slf4j:slf4j-api"], "enabled": false }
+  ]
+}

@@ -15,10 +15,7 @@ subprojects {
     val minecraft = the<MinecraftExtensionForProject>()
     val forgeGradle = the<ForgeGradleExtension>()
     val mixinConfig = "discordbridge.mixins.json"
-    val isObfuscated = name == "1.21.1"
-
-    @Suppress("UNCHECKED_CAST")
-    val pinnedVersions = extra["pinnedVersions"] as Map<String, String>
+    val isObfuscated = findProperty("obfuscated") == "true"
 
     the<ToolsExtension>().configure("slimelauncher") {
         javaLauncher = the<JavaToolchainService>().launcherFor(the<JavaPluginExtension>().toolchain)
@@ -43,7 +40,7 @@ subprojects {
     }
 
     dependencies {
-        "implementation"(minecraft.dependency("net.minecraftforge:forge:${pinnedVersions["forge"]}"))
+        "implementation"(minecraft.dependency("net.minecraftforge:forge:${property("forge")}"))
     }
 
     // 開発環境のFMLはModが1つのディレクトリに揃っていないと読み込めない
