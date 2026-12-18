@@ -52,6 +52,7 @@ val minecraftVersion = name
 val javaVersion = property("java-version").toString()
 val propertiesFile = projectDir.resolve("gradle.properties").toRelativeString(rootDir)
 val loaders = loadersOf(runtimeProject.name)
+val modVersion = rootProject.version.toString()
 
 /** このランタイムで使うローダーを返す. */
 fun loadersOf(runtime: String): List<Loader> {
@@ -85,9 +86,22 @@ beforeEvaluate {
     }
 }
 
+/** ビルドに使うローダーのバージョンから,Minecraftのバージョンを除いて`-`でつなぐ. */
+fun loaderVersionLabel(): String =
+    loaders.joinToString("-") {
+        property(it.key).toString().removePrefix("$minecraftVersion-").removeSuffix("+$minecraftVersion")
+    }
+
+/** `<ローダー>-<Minecraft>-<ローダーのバージョン>`. jar名と,jarの中の`version`の後ろに付く. */
+val buildLabel = "${runtimeProject.name.lowercase()}-$minecraftVersion-${loaderVersionLabel()}"
+
 configure<BasePluginExtension> {
-    archivesName = "$modId-${runtimeProject.name.lowercase()}-$minecraftVersion"
+    archivesName = modId
     libsDirectory = rootProject.layout.buildDirectory.dir("libs")
+}
+
+tasks.withType<AbstractArchiveTask>().configureEach {
+    archiveVersion = "$modVersion-$buildLabel"
 }
 
 configure<JavaPluginExtension> {
@@ -181,7 +195,8 @@ fun minimumVersion(loader: Loader): String {
 
 tasks.named<ProcessResources>("processResources") {
     val metadata =
-        mapOf("version" to version, "minecraft" to minecraftVersion, "java" to javaVersion) + minimumVersions()
+        mapOf("version" to "$modVersion+$buildLabel", "minecraft" to minecraftVersion, "java" to javaVersion) +
+            minimumVersions()
     inputs.properties(metadata)
     filesMatching(listOf("fabric.mod.json", "META-INF/mods.toml", "META-INF/neoforge.mods.toml")) {
         expand(metadata)
