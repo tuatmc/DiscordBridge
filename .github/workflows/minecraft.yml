@@ -25,13 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: dev
+          ref: main
           fetch-depth: 0
       - id: add
         name: Add a Minecraft version
         run: |
           release=$(python3 scripts/add_minecraft.py --release-pattern)
-          declined=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&base=dev&per_page=100" | jq -r --arg release "$release" '
+          declined=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&per_page=100" | jq -r --arg release "$release" '
             add | map(select(.head.repo.full_name == env.GH_REPO and (.head.ref | test("^minecraft/(" + $release + ")$"))))
             | group_by(.head.ref)[]
             | select(all(.state == "closed") and max_by(.number).merged_at == null)
@@ -47,17 +47,17 @@ jobs:
         run: |
           skip() { echo "::notice::$BRANCH: $1"; exit 0; }
           stuck() { echo "::warning::$BRANCH: $1. 残ったコミットを確かめ, 要るならPRを出してマージし, 要らなければブランチを消す. それまでこのバージョンは進まない"; exit 0; }
-          number=$(gh api "repos/$GH_REPO/pulls?state=open&base=dev&head=${GH_REPO%/*}:$BRANCH" --jq '.[0].number // empty')
+          number=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&head=${GH_REPO%/*}:$BRANCH" --jq '.[0].number // empty')
           head=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" || true)
           merged=
           if [ -n "$head" ] && [ -z "$number" ]; then
-            merged=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&base=dev&head=${GH_REPO%/*}:$BRANCH&per_page=100" \
+            merged=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&head=${GH_REPO%/*}:$BRANCH&per_page=100" \
               | jq -r 'add | max_by(.number) | select(.merged_at != null) | .head.sha')
           fi
           if [ -n "$head" ] && [ "$merged" = "$head" ]; then
             echo "::notice::$BRANCH: マージ済みのPRのまま残っているので上書きする"
           elif [ -n "$head" ]; then
-            emails=$(git log --format='%ae%n%ce' "origin/dev..$head" | sort -u)
+            emails=$(git log --format='%ae%n%ce' "origin/main..$head" | sort -u)
             if [ "${emails:-$BOT_EMAIL}" != "$BOT_EMAIL" ]; then
               if [ -n "$number" ]; then skip '人のコミットがあるので触らない'; fi
               stuck 'PRが無いのに人のコミットが残っているので触らない'
@@ -84,7 +84,7 @@ jobs:
           OLD_HEAD: ${{ steps.pull.outputs.head }}
           BODY: |
             ローダーが対応したので自動で作った.
-            - テストが通れば自動で`dev`に入る. 落ちたらこのブランチで直し, レビューしてマージする
+            - テストが通れば自動で`main`に入る. 落ちたらこのブランチで直し, 人が確かめてマージする
             - 対応しないなら, マージせずに閉じる. 閉じたバージョンのPRはもう作らない
         run: |
           git config user.name 'github-actions[bot]'
@@ -96,7 +96,7 @@ jobs:
           fi
           git push --force-with-lease="refs/heads/$BRANCH:$OLD_HEAD" origin "HEAD:refs/heads/$BRANCH"
           if [ -z "$NUMBER" ]; then
-            gh api "repos/$GH_REPO/pulls" -f title="$TITLE" -f head="$BRANCH" -f base=dev -f body="$BODY" --jq .html_url
+            gh api "repos/$GH_REPO/pulls" -f title="$TITLE" -f head="$BRANCH" -f base=main -f body="$BODY" --jq .html_url
           fi
           run=$(gh workflow run test.yml --ref "$BRANCH")
           echo "$run"
@@ -109,22 +109,3 @@ jobs:
             echo '::error::pushしたコミットのテストか確かめられないので, テストを止めた'
             exit 1
           fi
-      - name: Open a pull request for the release
-        if: ${{ !cancelled() && vars.RELEASE_ENABLED == 'true' }}
-        env:
-          BODY: |
-            公開済みのjarでは足りないモジュールが増えたので自動で作った. マージすると公開される.
-            - 「Approve workflows to run」を押すとフルテストが動く. `gate`が通ったらマージする
-            - 今は公開しないなら, マージせずに閉じる. 同じ題のPRはもう作らない
-        run: |
-          modules=$(python3 scripts/modules.py release-diff origin/main origin/dev)
-          echo "$modules"
-          if [ "$modules" = '[]' ]; then exit 0; fi
-          title=$(jq -r '"リリース: \(map(sub(":"; " ")) | join(", "))"[:250] | sub(" +$"; "")' <<< "$modules")
-          blocking=$(gh api --paginate --slurp "repos/$GH_REPO/pulls?state=all&base=main&head=${GH_REPO%/*}:dev&per_page=100" \
-            | jq --arg title "$title" 'add | map(select(.state == "open" or (.title == $title and .merged_at == null)) | .number)')
-          if [ "$blocking" != '[]' ]; then
-            echo "::notice::開いているか, 同じ題で閉じたPRがある: ${blocking//$'\n'/}"
-            exit 0
-          fi
-          gh api "repos/$GH_REPO/pulls" -f title="$title" -f head=dev -f base=main -f body="$BODY" --jq .html_url
