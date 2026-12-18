@@ -1,6 +1,7 @@
-"""CIでビルドするモジュールをJSONの配列で出す."""
+"""CIでビルドするモジュールと, 変えたパスの分類をJSONで出す. Modのコードの境界はここだけで決める."""
 
 import argparse
+import enum
 import json
 import pathlib
 import re
@@ -11,6 +12,11 @@ from typing import NamedTuple
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNTIMES = ("Fabric", "Forge", "NeoForge")
 MINECRAFT_VERSION = re.compile(r"[0-9]+(\.[0-9]+)+")
+TEST_INPUT_DIRECTORIES = (".github/", "scripts/", "docs/config/")
+NOT_CODE_DIRECTORIES = ("docs/",)
+NOT_CODE_FILES = ("renovate.json", "mise.toml")
+NOT_CODE_NAMES = re.compile(r".*\.md|\.git.*|\.editorconfig")
+MODULE_SETTINGS = re.compile(rf"(?:{'|'.join(RUNTIMES)})/{MINECRAFT_VERSION.pattern}/gradle\.properties")
 
 
 class ModuleError(Exception):
@@ -37,6 +43,23 @@ class Module(NamedTuple):
     @property
     def order(self):
         return RUNTIMES.index(self.runtime), self.number
+
+
+class Kind(enum.StrEnum):
+    """変えたパスの分類."""
+
+    TEST_INPUT = "test_input"
+    NOT_CODE = "not_code"
+    MODULE_SETTINGS = "module_settings"
+    MOD_CODE = "mod_code"
+
+
+class Affected(NamedTuple):
+    """変えたパスの分類と, CIでビルドするモジュールと, Releaseで作り直すモジュール."""
+
+    paths: dict[Kind, list[str]]
+    ci: list[Module]
+    release: list[Module]
 
 
 def parse_properties(text):
@@ -70,70 +93,89 @@ def git(*arguments):
     return result.stdout
 
 
-def changed_paths():
-    base = git("merge-base", "origin/dev", "HEAD").strip()
-    return git("diff", "--name-only", "--no-renames", "-z", base, "HEAD").split("\0")[:-1]
+def changed_paths(base):
+    """origin/<base> から分かれた所からHEADまでに変えたパス."""
+    fork = git("merge-base", f"origin/{base}", "HEAD").strip()
+    return git("diff", "--name-only", "--no-renames", "-z", fork, "HEAD").split("\0")[:-1]
 
 
 def is_document(path):
     return path.startswith("docs/") or path.endswith(".md")
 
 
-def changed_modules():
-    """devとの差から, ビルドし直すモジュールを選ぶ."""
-    modules = all_modules()
-    paths = {path for path in changed_paths() if not is_document(path)}
-    if not paths:
-        return []
-    if paths <= {module.properties_path for module in modules}:
-        return [module for module in modules if module.properties_path in paths]
-    if all(path.startswith(".github/") for path in paths):
-        return [module for module in modules if module.runtime == "Fabric"][-1:]
-    return modules
+def kind_of(path):
+    """Modのコードの境界. 上から順に当てはめる."""
+    name = path.rsplit("/", 1)[-1]
+    if path.startswith(TEST_INPUT_DIRECTORIES):
+        return Kind.TEST_INPUT
+    if path.startswith(NOT_CODE_DIRECTORIES) or path in NOT_CODE_FILES or NOT_CODE_NAMES.fullmatch(name):
+        return Kind.NOT_CODE
+    if MODULE_SETTINGS.fullmatch(path):
+        return Kind.MODULE_SETTINGS
+    return Kind.MOD_CODE
 
 
-def requirements(revision):
-    """公開したjarの使い道を決めるもの. モジュールごとの最低のバージョンと, ベータ版でビルドしたか."""
-    found = {}
-    for path in git("ls-tree", "-r", "--name-only", "-z", revision, "--", *RUNTIMES).split("\0"):
-        if re.fullmatch(r"[^/]+/[^/]+/gradle\.properties", path):
-            properties = parse_properties(git("show", f"{revision}:{path}"))
-            minimum = {key: value for key, value in properties.items() if key.endswith(".min")}
-            beta = any(value.endswith("-beta") for key, value in properties.items() if key not in minimum)
-            found[module_at(path)] = minimum, beta
-    return found
+def group_by_kind(paths):
+    grouped = {}
+    for path in sorted(set(paths)):
+        grouped.setdefault(kind_of(path), []).append(path)
+    return grouped
 
 
-def release_diff(base, head):
-    """baseから公開したjarでは, headに足りなくなったモジュール."""
-    old, new = requirements(base), requirements(head)
-    if not new:
-        raise ModuleError(f"{head} に <ランタイム>/<バージョン>/gradle.properties が1つも無い")
-    changed = [module for module in old.keys() | new.keys() if old.get(module) != new.get(module)]
-    return sorted(changed, key=lambda module: module.order)
+def newest_of_each_runtime(modules):
+    return list({module.runtime: module for module in sorted(modules, key=lambda module: module.order)}.values())
+
+
+def affected(paths, modules):
+    """変えたパスから, CIでビルドするモジュールとReleaseで作り直すモジュールを決める. modulesは今あるモジュール."""
+    grouped = group_by_kind(paths)
+    modules = sorted(modules, key=lambda module: module.order)
+    if Kind.MOD_CODE in grouped:
+        release = modules
+    else:
+        settings = {module_at(path) for path in grouped.get(Kind.MODULE_SETTINGS, [])}
+        release = [module for module in modules if module in settings]
+    inputs = newest_of_each_runtime(modules) if Kind.TEST_INPUT in grouped else []
+    ci = [module for module in modules if module in release or module in inputs]
+    return Affected(grouped, ci, release)
+
+
+def module_names(modules):
+    return [str(module) for module in modules]
+
+
+def add_compared(commands, name, description, output):
+    command = commands.add_parser(name, help=description)
+    command.add_argument("base", help="比べるブランチ. PRの向き先. 例: main")
+    command.set_defaults(output=output)
 
 
 def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__)
-    scopes = parser.add_subparsers(metavar="範囲", required=True)
-    scopes.add_parser("all", help="全てのモジュール").set_defaults(select=all_modules)
-    scopes.add_parser("changed", help="origin/devとの差に関わるモジュール").set_defaults(select=changed_modules)
-    scopes.add_parser("none", help="空").set_defaults(select=list)
-    difference = scopes.add_parser("release-diff", help="公開済みのjarでは足りなくなったモジュール")
-    difference.add_argument("base", help="公開済みのコミット. 例: origin/main")
-    difference.add_argument("head", help="次に公開するコミット. 例: origin/dev")
-    difference.set_defaults(select=release_diff)
+    commands = parser.add_subparsers(metavar="出すもの", required=True)
+    commands.add_parser("all", help="全てのモジュール").set_defaults(output=lambda _: module_names(all_modules()))
+    commands.add_parser("none", help="空").set_defaults(output=lambda _: [])
+    add_compared(
+        commands,
+        "changed",
+        "origin/<base>との差でビルドするモジュール",
+        lambda arguments: module_names(affected(changed_paths(arguments.base), all_modules()).ci),
+    )
+    add_compared(
+        commands,
+        "kinds",
+        "origin/<base>との差のパスを分類ごとに",
+        lambda arguments: group_by_kind(changed_paths(arguments.base)),
+    )
     return parser.parse_args()
 
 
 def main():
-    arguments = vars(parse_arguments())
-    select = arguments.pop("select")
+    arguments = parse_arguments()
     try:
-        modules = select(**arguments)
+        print(json.dumps(arguments.output(arguments)))
     except ModuleError as error:
         sys.exit(f"エラー: {error}")
-    print(json.dumps([str(module) for module in modules]))
 
 
 if __name__ == "__main__":
