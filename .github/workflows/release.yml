@@ -3,6 +3,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full:
+        description: 全てのjarを作り直す
+        type: boolean
+        default: false
+      plan-only:
+        description: 計画と本文をまとめに出すだけ. ビルドも公開もしない
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -17,8 +26,11 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
-      version: ${{ steps.plan.outputs.version }}
+      action: ${{ steps.plan.outputs.action }}
       modules: ${{ steps.plan.outputs.modules }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Reject a switch that is not exactly true
         if: vars.RELEASE_ENABLED == 'true'
@@ -35,54 +47,53 @@ jobs:
           persist-credentials: false
       - id: plan
         env:
-          GH_TOKEN: ${{ github.token }}
+          FULL: ${{ inputs.full }}
         run: |
-          version=$(python3 scripts/release.py version)
-          modules=$(python3 scripts/modules.py all)
-          if [ "$GITHUB_REF" = refs/heads/main ]; then
-            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-            if [ "$head" != "$GITHUB_SHA" ]; then version=; fi
+          if [ "$GITHUB_REF" = refs/heads/main ] \
+            && [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo 'mainが先に進んだので, 後の実行に任せる' >> "$GITHUB_STEP_SUMMARY"
+            printf 'action=none\nmodules=[]\n' >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          printf 'version=%s\nmodules=%s\n' "$version" "$modules" | tee -a "$GITHUB_OUTPUT"
-      - name: Nothing to release
-        if: steps.plan.outputs.version == ''
-        run: echo '公開するものが無いか, mainが先に進んでいる' >> "$GITHUB_STEP_SUMMARY"
-      - name: Write the notes
-        if: steps.plan.outputs.version != ''
-        env:
-          VERSION: ${{ steps.plan.outputs.version }}
+          options=()
+          if [ "$FULL" = true ]; then options=(--full); fi
+          python3 scripts/release.py plan "${options[@]}" > plan.json
+          python3 scripts/release.py status "${options[@]}" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"action=\(.action)", "modules=\(.build | tojson)"' plan.json | tee -a "$GITHUB_OUTPUT"
+      - name: Show the notes
+        if: steps.plan.outputs.action != 'none'
         run: |
-          python3 scripts/release.py notes "$VERSION" > notes.md
-          { echo "# v$VERSION"; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
-      - if: steps.plan.outputs.version != ''
+          { echo; echo '## 本文 (作るjarの所は空けてある)'; echo; python3 scripts/release.py notes plan.json; } \
+            >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.plan.outputs.action != 'none'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: notes
-          path: notes.md
+          name: plan
+          path: plan.json
           if-no-files-found: error
           retention-days: 3
 
   build:
     needs: plan
-    if: needs.plan.outputs.version != ''
+    if: needs.plan.outputs.modules != '[]' && !inputs.plan-only
     uses: ./.github/workflows/build.yml
     with:
       modules: ${{ needs.plan.outputs.modules }}
-      version: ${{ needs.plan.outputs.version }}
 
   publish:
     needs: [plan, build]
-    if: vars.RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.action != 'none'
+      && (needs.build.result == 'success' || needs.build.result == 'skipped')
+      && vars.RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && !inputs.plan-only
     runs-on: ubuntu-slim
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.plan.outputs.version }}
-      TAG: v${{ needs.plan.outputs.version }}
-      MODULES: ${{ needs.plan.outputs.modules }}
+      ACTION: ${{ needs.plan.outputs.action }}
     steps:
       - id: head
         run: |
@@ -93,23 +104,33 @@ jobs:
             echo '::notice::mainが先に進んだので, 後の実行に任せる'
           fi
       - if: steps.head.outputs.current == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.head.outputs.current == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+      - if: steps.head.outputs.current == 'true' && needs.plan.outputs.modules != '[]'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: jar-*
           path: jars
           merge-multiple: true
-      - if: steps.head.outputs.current == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: notes
-      - name: Check the jars
+      - name: Write the notes
         if: steps.head.outputs.current == 'true'
         run: |
-          jq -r '.[] | split(":") | "discordbridge-\(.[0] | ascii_downcase)-\(.[1])-\(env.VERSION).jar"' \
-            <<< "$MODULES" | sort > expected.txt
-          find jars -type f -printf '%P\n' | sort | diff expected.txt -
+          tag=$(jq -r .tag plan.json)
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          mkdir -p jars kept
+          jq -r '.keep[] | select(.digest | startswith("sha256:") | not) | .name' plan.json \
+            | while read -r name; do gh release download "$tag" --pattern "$name" --dir kept; done
+          python3 scripts/release.py notes plan.json --jars jars --kept kept > notes.md
+          { ls jars; jq -r '.keep[].name' plan.json; } | sort > wanted.txt
+
       - name: Delete the old draft
-        if: steps.head.outputs.current == 'true'
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'create'
         run: |
           releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
             --jq '.[] | select(.tag_name == env.TAG) | "\(.draft) \(.id)"')
@@ -121,12 +142,54 @@ jobs:
             gh api --method DELETE "repos/$GH_REPO/releases/$id"
           done
       - name: Create a draft
-        if: steps.head.outputs.current == 'true'
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'create'
         run: |
-          gh release create "$TAG" jars/*.jar --draft --target "$GITHUB_SHA" --title "$TAG" \
-            --notes-file notes.md --generate-notes
+          gh release create "$TAG" jars/*.jar --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
           gh release view "$TAG" --json assets --jq '.assets[] | select(.state == "uploaded") | .name' \
-            | sort | diff expected.txt -
+            | sort | diff wanted.txt -
       - name: Publish
-        if: steps.head.outputs.current == 'true'
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'create'
         run: gh release edit "$TAG" --draft=false --latest
+
+      - name: Delete what an earlier run left
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'update'
+        run: |
+          gh release view "$TAG" --json assets \
+            --jq '.assets[] | select((.name | startswith("next-")) or .state != "uploaded") | .apiUrl' \
+            | while read -r asset; do gh api --method DELETE "$asset"; done
+      - name: Upload the jars
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'update' && needs.plan.outputs.modules != '[]'
+        run: |
+          existing=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          mkdir upload
+          for jar in jars/*.jar; do
+            name=${jar#jars/}
+            if grep -qxF "$name" <<< "$existing"; then name=next-$name; fi
+            cp "$jar" "upload/$name"
+          done
+          gh release upload "$TAG" upload/*
+      - name: Replace the jars of the same name
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'update'
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[] | [.name, .apiUrl] | @tsv' > assets.tsv
+          { grep '^next-' assets.tsv || true; } | while IFS=$'\t' read -r next asset; do
+            name=${next#next-}
+            awk -F '\t' -v name="$name" '$1 == name { print $2 }' assets.tsv \
+              | while read -r old; do gh api --method DELETE "$old"; done
+            gh api --method PATCH "$asset" -f name="$name" --silent
+          done
+      - name: Delete the jars that are not wanted
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'update'
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[] | [.name, .apiUrl] | @tsv' \
+            | while IFS=$'\t' read -r name asset; do
+                if ! grep -qxF "$name" wanted.txt; then gh api --method DELETE "$asset"; fi
+              done
+      - name: Check the assets
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'update'
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.state)"' \
+            | sort | diff <(sed 's/$/ uploaded/' wanted.txt) -
+      - name: Write the notes to the release
+        if: steps.head.outputs.current == 'true' && env.ACTION == 'update'
+        run: gh release edit "$TAG" --notes-file notes.md

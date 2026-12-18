@@ -72,11 +72,12 @@ jobs:
             25
       - run: echo "JDK_21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon --console=plain :spotlessCheck :lint
-      - name: Show the next version
-        if: github.base_ref == 'main'
-        run: |
-          version=$(python3 scripts/release.py version)
-          echo "次に公開するバージョン: ${version:-なし}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Show how the release would change
+        if: "!cancelled() && github.base_ref == 'main'"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 scripts/release.py status >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: check
