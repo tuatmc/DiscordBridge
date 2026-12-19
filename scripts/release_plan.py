@@ -117,7 +117,7 @@ def jars_of(module, version, assets):
 def gh_release_view(tag):
     """`gh release view` のJSON. リリースが無ければ "null"."""
     command = ["gh", "release", "view", tag, "--json", RELEASE_FIELDS]
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode == 0:
         return result.stdout
     if "release not found" in result.stderr:

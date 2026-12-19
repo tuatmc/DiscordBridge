@@ -89,7 +89,7 @@ def all_modules():
 def use_utf8_output():
     """標準出力がUTF-8でない環境 (Windowsでリダイレクトしたときなど) でも日本語を出せるようにする."""
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+        stream.reconfigure(encoding="utf-8", errors=stream.errors)
 
 
 def git(*arguments):
