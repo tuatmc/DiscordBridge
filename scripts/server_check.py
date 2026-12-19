@@ -11,7 +11,7 @@ import tempfile
 import time
 from typing import NamedTuple
 
-from modules import ROOT, Module, ModuleError, all_modules, read_properties
+from modules import ROOT, Module, ModuleError, all_modules, read_properties, use_utf8_output
 from server_install import Loader, install, write_settings
 from server_log import check_log
 from server_process import WINDOWS, CheckFailed, Console, running, wait_for_exit
@@ -171,6 +171,7 @@ def interrupt(*_):
 
 
 def main():
+    use_utf8_output()
     args = parse_arguments()
     if not args.accept_eula:
         sys.exit(f"エラー: MinecraftのEULA ({EULA}) に同意して --accept-eula を付ける")

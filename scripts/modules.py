@@ -86,8 +86,16 @@ def all_modules():
     return sorted(modules, key=lambda module: module.order)
 
 
+def use_utf8_output():
+    """標準出力がUTF-8でない環境 (Windowsでリダイレクトしたときなど) でも日本語を出せるようにする."""
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors=stream.errors)
+
+
 def git(*arguments):
-    result = subprocess.run(["git", *arguments], cwd=ROOT, capture_output=True, text=True, errors="surrogateescape")
+    result = subprocess.run(
+        ["git", *arguments], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="surrogateescape"
+    )
     if result.returncode != 0:
         raise ModuleError(f"git {arguments[0]} が失敗した: {result.stderr.strip()}")
     return result.stdout
@@ -167,6 +175,7 @@ def parse_arguments():
 
 
 def main():
+    use_utf8_output()
     arguments = parse_arguments()
     try:
         print(json.dumps(arguments.output(arguments)))
