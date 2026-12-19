@@ -283,6 +283,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 
 - 向き先は`baseBranchPatterns`の2つ. `matchBaseBranches`で,`main`ではローダーの4つ (Forge,NeoForge,Fabric Loader,Fabric API) のほかを,`dev`ではその4つを止める. ローダーを足すときは両方の行を直す
 - Fabric API,Forge,NeoForgeは,同じMinecraftのバージョンの中だけで上げる. Fabric Loaderは全モジュールが同じ値に上がる. NeoForgeは今がベータのときだけ,ベータも候補にする
+- Gradleのマネージャーは,`gradle/libs.versions.toml`の`[versions]`のうち`[libraries]`と`[plugins]`から`version.ref`で参照されるものを拾う. `palantir-java-format`は整形の設定が`[versions]`だけを読むので,拾わせるために`[libraries]`にも宣言を置く. 消すとRenovateが更新しなくなる
 - `.min`の行 (利用者に求める最低のバージョン) は上げない. 最低のバージョンでCIが落ちたときだけ人が上げる
 - 上げないもの: gsonとslf4j (Minecraft 1.21.1が同梱するバージョンに合わせている),`mise.toml`のJDK
 - tools,Gradle,GitHub Actionsは,メジャーバージョンが上がる更新が`renovate/dev-major-tools`のように別のPRになる. ローダーは分けない
