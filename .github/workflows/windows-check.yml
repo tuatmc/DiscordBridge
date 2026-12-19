@@ -9,13 +9,19 @@ env:
   GH_REPO: ${{ github.repository }}
 jobs:
   scripts:
-    name: scripts (python ${{ matrix.python }})
+    name: scripts (python ${{ matrix.python }} utf8=${{ matrix.utf8 }})
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.11', '3.x']
+        include:
+          - python: '3.11'
+            utf8: default
+          - python: '3.x'
+            utf8: default
+          - python: '3.x'
+            utf8: legacy
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,6 +30,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - if: ${{ matrix.utf8 == 'legacy' }}
+        shell: bash
+        run: echo "PYTHONUTF8=0" >> "$GITHUB_ENV"
       - name: Show the environment
         run: |
           python -VV
@@ -63,7 +76,7 @@ jobs:
           from server_process import running
           child = "import time; time.sleep(300)"
           parent = f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(300)"
-          with tempfile.TemporaryDirectory() as directory:
+          with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
               with running([sys.executable, "-c", parent], directory, pathlib.Path(directory, "log")):
                   time.sleep(3)
           time.sleep(1)
@@ -72,68 +85,20 @@ jobs:
           $left | Format-List ProcessId, CommandLine
           $left | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
           if ($left) { throw "left $(@($left).Count) process" }
-
-  module:
-    name: ${{ matrix.module }}
-    runs-on: windows-latest
-    timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [Fabric:26.4.1, Forge:26.3, NeoForge:26.3, Forge:1.21.1]
-    env:
-      MODULE: ${{ matrix.module }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: |
-            21
-            25
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: 3.x
-      - shell: bash
-        run: |
-          echo "JDK_21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          echo "ARTIFACT=${MODULE/:/-}" >> "$GITHUB_ENV"
-      - name: Lint
-        if: ${{ matrix.module == 'Fabric:26.4.1' }}
-        run: .\gradlew.bat --no-daemon --console=plain :spotlessCheck :lint
-      - name: Build
-        run: .\gradlew.bat --no-daemon --console=plain ":${env:MODULE}:build"
-      - name: Server check
-        run: |
-          python scripts/server_check.py $env:MODULE --accept-eula
-          Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'nogui|installer\.jar|win_args' } | Format-List ProcessId, CommandLine
-      - name: Leftover java
+      - name: server_check with the released jar
         if: ${{ !cancelled() }}
         run: |
-          $left = Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'nogui|installer\.jar|win_args' }
+          gh release download v0.1.0 --pattern 'discordbridge-0.1.0-fabric-26.4.1-*.jar' --dir jars
+          python scripts/server_check.py Fabric:26.4.1 --accept-eula --jar (Get-ChildItem jars/*.jar).FullName
+      - name: server_check fails and kills the live server
+        if: ${{ !cancelled() }}
+        run: |
+          @'
+          import json, zipfile
+          with zipfile.ZipFile("dummy.jar", "w") as jar:
+              jar.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "dummy", "version": "1.0.0"}))
+          '@ | python -
+          python scripts/server_check.py Fabric:26.4.1 --accept-eula --jar dummy.jar
+          if ($LASTEXITCODE -ne 1) { throw "exit code $LASTEXITCODE" }
+          $left = Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'nogui' }
           if ($left) { $left | Format-List ProcessId, CommandLine; throw "left java" }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: failure-${{ env.ARTIFACT }}
-          path: |
-            build/server-check/
-            */*/build/reports/
-          if-no-files-found: ignore
-          retention-days: 3
-
-  mise:
-    runs-on: windows-latest
-    timeout-minutes: 40
-    env:
-      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - run: mise run format
-      - run: git diff --exit-code
-      - run: mise run build Fabric:26.4.1

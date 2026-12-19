@@ -14,8 +14,10 @@ class CheckFailed(Exception):
 
 
 def kill(process):
+    """子のプロセスも含めて止める."""
     if process.poll() is None:
         if WINDOWS:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
             process.kill()
         else:
             os.killpg(process.pid, signal.SIGKILL)
