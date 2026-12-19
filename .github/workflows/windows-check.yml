@@ -1,0 +1,139 @@
+name: windows-check
+on:
+  push:
+    branches: [issue-133]
+permissions:
+  contents: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+jobs:
+  scripts:
+    name: scripts (python ${{ matrix.python }})
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.x']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Show the environment
+        run: |
+          python -VV
+          python -c "import locale, sys; print(locale.getpreferredencoding(False), sys.stdout.encoding, sys.flags.utf8_mode)"
+          git config --show-origin --get-all core.autocrlf
+          git ls-files --eol | ForEach-Object { ($_ -split "`t")[0] -replace '\s+', ' ' } | Group-Object | ForEach-Object { "$($_.Count) $($_.Name)" }
+      - name: compileall and unittest
+        if: ${{ !cancelled() }}
+        run: |
+          python -m compileall -q scripts
+          python -m unittest discover -s scripts
+      - name: modules.py
+        if: ${{ !cancelled() }}
+        run: |
+          python scripts/modules.py all
+          python scripts/modules.py none
+          python scripts/modules.py changed main
+          python scripts/modules.py kinds main
+      - name: release.py
+        if: ${{ !cancelled() }}
+        run: |
+          python scripts/release.py plan > plan.json
+          python scripts/release.py status
+          python scripts/release.py notes plan.json
+      - name: add_minecraft.py
+        if: ${{ !cancelled() }}
+        run: |
+          python scripts/add_minecraft.py --release-pattern
+          python scripts/add_minecraft.py --skip 99.9
+          git status --porcelain
+      - name: Killing a server leaves no child
+        if: ${{ !cancelled() }}
+        run: |
+          @'
+          import pathlib, sys, tempfile, time
+          sys.path.insert(0, "scripts")
+          from server_process import running
+          child = "import time; time.sleep(300)"
+          parent = f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(300)"
+          with tempfile.TemporaryDirectory() as directory:
+              with running([sys.executable, "-c", parent], directory, pathlib.Path(directory, "log")):
+                  time.sleep(3)
+          time.sleep(1)
+          '@ | python -
+          $left = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -match 'time.sleep\(300\)' }
+          $left | Format-List ProcessId, CommandLine
+          $left | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          if ($left) { throw "left $(@($left).Count) process" }
+
+  module:
+    name: ${{ matrix.module }}
+    runs-on: windows-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [Fabric:26.4.1, Forge:26.3, NeoForge:26.3, Forge:1.21.1]
+    env:
+      MODULE: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.x
+      - shell: bash
+        run: |
+          echo "JDK_21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "ARTIFACT=${MODULE/:/-}" >> "$GITHUB_ENV"
+      - name: Lint
+        if: ${{ matrix.module == 'Fabric:26.4.1' }}
+        run: .\gradlew.bat --no-daemon --console=plain :spotlessCheck :lint
+      - name: Build
+        run: .\gradlew.bat --no-daemon --console=plain ":${env:MODULE}:build"
+      - name: Server check
+        run: |
+          python scripts/server_check.py $env:MODULE --accept-eula
+          Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'nogui|installer\.jar|win_args' } | Format-List ProcessId, CommandLine
+      - name: Leftover java
+        if: ${{ !cancelled() }}
+        run: |
+          $left = Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'nogui|installer\.jar|win_args' }
+          if ($left) { $left | Format-List ProcessId, CommandLine; throw "left java" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failure-${{ env.ARTIFACT }}
+          path: |
+            build/server-check/
+            */*/build/reports/
+          if-no-files-found: ignore
+          retention-days: 3
+
+  mise:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: mise run format
+      - run: git diff --exit-code
+      - run: mise run build Fabric:26.4.1
