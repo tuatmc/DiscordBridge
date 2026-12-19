@@ -6,16 +6,16 @@ gson = "2.10.1"
 slf4j = "2.0.9"
 night-config = "3.9.0"
 spotless = "8.12.0"
-junit = "6.1.3"
-# Renovateは文字の数が変わる更新を先に当て,残りを位置で書き換える. 位置がずれないよう,この2行は最後にこの順で置く
-checkstyle = "14.5.0"
 palantir-java-format = "2.103.0"
+checkstyle = "14.5.0"
+junit = "6.1.3"
 
 [libraries]
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 night-config-core = { module = "com.electronwill.night-config:core", version.ref = "night-config" }
 night-config-toml = { module = "com.electronwill.night-config:toml", version.ref = "night-config" }
+palantir-java-format = { module = "com.palantir.javaformat:palantir-java-format", version.ref = "palantir-java-format" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
