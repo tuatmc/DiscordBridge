@@ -262,7 +262,8 @@ botのPRは,通れば`auto`がsquashでマージし,落ちればPRにコメン�
 
 - 人が足したか直した (`--amend`も含む) コミットがあるPR,250件を超えるコミットがあるPR,条件に合わないPRは自動ではマージせず,レビューが要るとコメントする
 - `dev` → `main`のPRが開いている間は`dev`へマージせず,コメントする. そのPRが入った後にレビュー担当がマージする. 開いている間に`auto`が`dev`を進めると,そのPRのテストが承認待ちになるため
-- `.github/workflows/`を変えるPRは,`GITHUB_TOKEN`ではマージを断られることがある. 断られたらコメントするので,レビュー担当がマージする
+- `.github/workflows/`を変えるPRも,`GITHUB_TOKEN`でマージできる (#132 で確かめた). 断られたらコメントするので,レビュー担当がマージする
+- `GITHUB_TOKEN`は`.github/workflows/`を変えるコミットをpushできない. botが作るコミット (`minecraft.yml`) ではworkflowを変えない
 - `GITHUB_TOKEN`でのマージではpushのworkflowが動かないので,`release.yml`は`auto`が動かす
 
 ### Renovate
@@ -283,7 +284,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 - `.min`の行 (利用者に求める最低のバージョン) は上げない. 最低のバージョンでCIが落ちたときだけ人が上げる
 - 上げないもの: gsonとslf4j (Minecraft 1.21.1が同梱するバージョンに合わせている),`mise.toml`のJDK
 - tools,Gradle,GitHub Actionsは,メジャーバージョンが上がる更新が`renovate/dev-major-tools`のように別のPRになる. ローダーは分けない
-- PRのマージはテストの`auto`が行う. 落ちたときは,ローダーは[botのPRの直し](#botのprの直し),道具は同じブランチで直してレビュー担当がマージする. GitHub Actionsの更新は`.github/workflows/`を変えるので,`GITHUB_TOKEN`ではマージを断られることがある. 断られたら`auto`がコメントするので,レビュー担当が`dev`へマージする
+- PRのマージはテストの`auto`が行う. 落ちたときは,ローダーは[botのPRの直し](#botのprの直し),道具は同じブランチで直してレビュー担当がマージする. GitHub Actionsの更新も`auto`がマージする. `GITHUB_TOKEN`に断られたら`auto`がコメントするので,レビュー担当が`dev`へマージする
 - 設定を変えたら`npx --yes --package renovate -- renovate-config-validator --strict`で確かめる
 
 ### 新しいMinecraftのバージョン
