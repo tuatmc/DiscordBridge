@@ -1,3 +1,4 @@
+# token-check: by human
 name: test
 on:
   pull_request:
