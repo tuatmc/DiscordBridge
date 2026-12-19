@@ -1,0 +1,79 @@
+name: token-check
+on:
+  pull_request:
+    branches: [tmp/token-driver]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  token:
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Try the token
+        run: |
+          set +e
+          try() {
+            local name=$1
+            shift
+            echo "::group::$name"
+            "$@" 2>&1
+            local code=$?
+            echo '::endgroup::'
+            echo "| $name | $code |" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          sha() { git rev-parse "refs/remotes/origin/$1"; }
+          pr() { gh pr list --head "$1" --base "$2" --state open --json number --jq '.[0].number'; }
+          commit_on() {
+            git switch -q --detach "refs/remotes/origin/$1"
+            echo "$2" > "docs/$2.md"
+            git add "docs/$2.md"
+            git commit -q -m "$2"
+          }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          printf '| 試し | 終了コード |\n| --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+
+          try merge-squash-wf gh pr merge "$(pr tmp/token-wf-sq tmp/token-base-sq)" --squash --delete-branch --match-head-commit "$(sha tmp/token-wf-sq)"
+          try merge-merge-wf gh pr merge "$(pr tmp/token-wf-mc tmp/token-base-mc)" --merge --delete-branch --match-head-commit "$(sha tmp/token-wf-mc)"
+
+          commit_on tmp/token-base-c token-push-new
+          try push-new-differs git push origin HEAD:refs/heads/tmp/token-push-new
+          commit_on tmp/token-base-c token-rebuild
+          try force-push-differs git push --force-with-lease="refs/heads/tmp/token-rebuild:$(sha tmp/token-rebuild)" origin HEAD:refs/heads/tmp/token-rebuild
+          git switch -q --detach refs/remotes/origin/tmp/token-base-c
+          sed -i '1s/^# token-check: .*/# token-check: by GITHUB_TOKEN/' .github/workflows/test.yml
+          git commit -q -am token-push-wf
+          try push-wf-commit git push origin HEAD:refs/heads/tmp/token-push-wf
+          commit_on main token-push-old
+          old=$(git rev-parse HEAD)
+          try push-new-same git push origin HEAD:refs/heads/tmp/token-push-old
+
+          try pr-create-behind gh pr create --base tmp/token-base-c --head tmp/token-push-old --title 'token-check: behind (#132)' --body '確認用 (#132)'
+          try pr-create-behind-2 gh pr create --base tmp/token-base-d --head tmp/token-push-old --title 'token-check: behind 2 (#132)' --body '確認用 (#132)'
+          try pr-create-ahead gh pr create --base tmp/token-driver --head tmp/token-push-new --title 'token-check: ahead (#132)' --body '確認用 (#132)'
+          try merge-squash-differs gh pr merge "$(pr tmp/token-push-old tmp/token-base-c)" --squash --match-head-commit "$old"
+          try merge-merge-differs gh pr merge "$(pr tmp/token-push-old tmp/token-base-d)" --merge --match-head-commit "$old"
+          try dispatch gh workflow run token-probe.yml --ref tmp/token-push-new
+          exit 0
+      - name: Show the result
+        run: |
+          sleep 90
+          git fetch -q --prune origin
+          git for-each-ref --format='%(refname:short) %(objectname:short) %(subject)' 'refs/remotes/origin/tmp/'
+          gh pr list --state all -L 30 --json number,state,baseRefName,headRefName,mergeCommit,author \
+            --jq '.[] | select(.headRefName | startswith("tmp/token")) | [.number, .state, .baseRefName, .headRefName, .mergeCommit.oid[0:7], .author.login] | @tsv'
+          gh api "repos/$GH_REPO/actions/workflows/token-probe.yml/runs?per_page=50" \
+            --jq '.workflow_runs[] | [.id, .event, .head_branch, .head_sha[0:7], .actor.login, .triggering_actor.login, .created_at] | @tsv'
