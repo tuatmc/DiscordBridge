@@ -63,12 +63,16 @@ def find_module(name):
     raise CheckFailed(f"知らないモジュール: {name!r} (例: Fabric:26.3)")
 
 
-def find_jar(module):
+def find_jar(module, libs=ROOT / "build" / "libs"):
+    """jar名の残りの規則はGradleだけが決めるので, 当たったjarのうち一番新しいものを使う."""
     pattern = f"discordbridge-*-{module.runtime.lower()}-{module.minecraft}-*.jar"
-    jars = list((ROOT / "build" / "libs").glob(pattern))
-    if len(jars) != 1:
-        raise CheckFailed(f"build/libs/{pattern} が{len(jars)}個ある. --jar で指定する")
-    return jars[0]
+    jars = list(libs.glob(pattern))
+    if not jars:
+        raise CheckFailed(f"build/libs/{pattern} が無い. 先にビルドするか --jar で指定する")
+    newest = max(jars, key=lambda jar: jar.stat().st_mtime_ns)
+    if len(jars) > 1:
+        print(f"jarが{len(jars)}個ある. 一番新しい {newest.name} を使う", flush=True)
+    return newest
 
 
 def existing_jar(path):
