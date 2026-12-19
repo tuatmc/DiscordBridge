@@ -32,6 +32,7 @@ mise run test
 
 - Windowsは`gradlew.bat`を使う
 - `mise run`のタスクは, 内部で`gradlew`を呼ぶ
+- WindowsでもGitHub Actionsの`windows-latest`で,`gradlew.bat`のビルドとテスト,`mise run format`,`mise run build <ランタイム:バージョン>`,`scripts/`のPython (3.11以降) が動くことを確かめた. Windowsでは`python3`が無いことがあるので`python`で動かす. `mise run client`,`server`は確かめていない
 
 ## ディレクトリ
 
