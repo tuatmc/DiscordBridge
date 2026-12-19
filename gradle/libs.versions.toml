@@ -6,9 +6,10 @@ gson = "2.10.1"
 slf4j = "2.0.9"
 night-config = "3.9.0"
 spotless = "8.12.0"
-palantir-java-format = "2.103.0"
-checkstyle = "14.5.0"
 junit = "6.1.3"
+# Renovateは文字の数が変わる更新を先に当て,残りを位置で書き換える. 位置がずれないよう,この2行は最後にこの順で置く
+checkstyle = "14.5.0"
+palantir-java-format = "2.103.0"
 
 [libraries]
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
