@@ -1,0 +1,13 @@
+name: token-probe
+on:
+  push:
+    branches: ['tmp/token-base-*', 'tmp/token-push-*', tmp/token-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - run: 'true'
