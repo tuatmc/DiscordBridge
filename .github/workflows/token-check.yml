@@ -46,31 +46,12 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           printf '| 試し | 終了コード |\n| --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
 
-          try merge-squash-wf gh pr merge "$(pr tmp/token-wf-sq tmp/token-base-sq)" --squash --delete-branch --match-head-commit "$(sha tmp/token-wf-sq)"
-          try merge-merge-wf gh pr merge "$(pr tmp/token-wf-mc tmp/token-base-mc)" --merge --delete-branch --match-head-commit "$(sha tmp/token-wf-mc)"
-
-          commit_on tmp/token-base-c token-push-new
-          try push-new-differs git push origin HEAD:refs/heads/tmp/token-push-new
-          commit_on tmp/token-base-c token-rebuild
-          try force-push-differs git push --force-with-lease="refs/heads/tmp/token-rebuild:$(sha tmp/token-rebuild)" origin HEAD:refs/heads/tmp/token-rebuild
-          git switch -q --detach refs/remotes/origin/tmp/token-base-c
-          sed -i '1s/^# token-check: .*/# token-check: by GITHUB_TOKEN/' .github/workflows/test.yml
-          git commit -q -am token-push-wf
-          try push-wf-commit git push origin HEAD:refs/heads/tmp/token-push-wf
-          commit_on main token-push-old
-          old=$(git rev-parse HEAD)
-          try push-new-same git push origin HEAD:refs/heads/tmp/token-push-old
-
-          try pr-create-behind gh pr create --base tmp/token-base-c --head tmp/token-push-old --title 'token-check: behind (#132)' --body '確認用 (#132)'
-          try pr-create-behind-2 gh pr create --base tmp/token-base-d --head tmp/token-push-old --title 'token-check: behind 2 (#132)' --body '確認用 (#132)'
-          try pr-create-ahead gh pr create --base tmp/token-driver --head tmp/token-push-new --title 'token-check: ahead (#132)' --body '確認用 (#132)'
-          try merge-squash-differs gh pr merge "$(pr tmp/token-push-old tmp/token-base-c)" --squash --match-head-commit "$old"
-          try merge-merge-differs gh pr merge "$(pr tmp/token-push-old tmp/token-base-d)" --merge --match-head-commit "$old"
-          try dispatch gh workflow run token-probe.yml --ref tmp/token-push-new
+          try merge-squash-wf-diverged gh pr merge "$(pr tmp/token-wf-dv tmp/token-base-dv)" --squash --delete-branch --match-head-commit "$(sha tmp/token-wf-dv)"
+          try merge-merge-wf-diverged gh pr merge "$(pr tmp/token-wf-dv2 tmp/token-base-dv2)" --merge --delete-branch --match-head-commit "$(sha tmp/token-wf-dv2)"
           exit 0
       - name: Show the result
         run: |
-          sleep 90
+          sleep 60
           git fetch -q --prune origin
           git for-each-ref --format='%(refname:short) %(objectname:short) %(subject)' 'refs/remotes/origin/tmp/'
           gh pr list --state all -L 30 --json number,state,baseRefName,headRefName,mergeCommit,author \
