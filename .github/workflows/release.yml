@@ -125,6 +125,7 @@ jobs:
         run: |
           tag=$(jq -r .tag plan.json)
           echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "PRERELEASE=$(jq -r .prerelease plan.json)" >> "$GITHUB_ENV"
           mkdir -p jars kept
           jq -r '.keep[] | select(.digest | startswith("sha256:") | not) | .name' plan.json \
             | while read -r name; do gh release download "$tag" --pattern "$name" --dir kept; done
@@ -146,12 +147,15 @@ jobs:
       - name: Create a draft
         if: steps.head.outputs.current == 'true' && env.ACTION == 'create'
         run: |
-          gh release create "$TAG" jars/*.jar --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+          gh release create "$TAG" jars/*.jar --draft --prerelease="$PRERELEASE" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
           gh release view "$TAG" --json assets --jq '.assets[] | select(.state == "uploaded") | .name' \
             | sort | diff wanted.txt -
       - name: Publish
         if: steps.head.outputs.current == 'true' && env.ACTION == 'create'
-        run: gh release edit "$TAG" --draft=false --latest
+        run: |
+          latest=true
+          if [ "$PRERELEASE" = true ]; then latest=false; fi
+          gh release edit "$TAG" --draft=false --prerelease="$PRERELEASE" --latest="$latest"
 
       - name: Delete what an earlier run left
         if: steps.head.outputs.current == 'true' && env.ACTION == 'update'
@@ -194,4 +198,7 @@ jobs:
             | sort | diff <(sed 's/$/ uploaded/' wanted.txt) -
       - name: Write the notes to the release
         if: steps.head.outputs.current == 'true' && env.ACTION == 'update'
-        run: gh release edit "$TAG" --notes-file notes.md
+        run: |
+          flags=(--prerelease="$PRERELEASE")
+          if [ "$PRERELEASE" = true ]; then flags+=(--latest=false); fi
+          gh release edit "$TAG" --notes-file notes.md "${flags[@]}"

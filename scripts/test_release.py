@@ -4,6 +4,7 @@ import unittest
 
 from modules import Module
 from release_plan import Action, Asset, Release, Version, built_commit, jars_of, update_plan
+from release_text import DEVELOPMENT_NOTICE, UNOFFICIAL_NOTICE, notice_section
 
 VERSION = Version(0, 1, 0)
 FORGE = Module("Forge", "26.4")
@@ -16,8 +17,8 @@ def asset(name, state="uploaded"):
     return Asset(name, state, "")
 
 
-def release(*assets):
-    return Release("v0.1.0", "", list(assets))
+def release(*assets, prerelease=True):
+    return Release("v0.1.0", "", list(assets), prerelease)
 
 
 FORGE_JAR = asset("discordbridge-0.1.0-forge-26.4-67.0.6.jar")
@@ -68,6 +69,18 @@ class UpdatePlanTest(unittest.TestCase):
     def test_removed_module_is_an_update(self):
         plan = self.plan(release(FORGE_JAR, NEOFORGE_JAR), modules=[FORGE])
         self.assertEqual((plan.action, plan.build, plan.keep), (Action.UPDATE, [], [FORGE_JAR]))
+
+
+class DevelopmentVersionTest(unittest.TestCase):
+    def test_wrong_mark_is_an_update_without_building(self):
+        for version, marked in ((VERSION, False), (Version(1, 0, 0), True)):
+            jar = asset(FORGE_JAR.name.replace("0.1.0", str(version)))
+            plan = update_plan(version, release(jar, prerelease=marked), [FORGE], [], COMMIT, "")
+            self.assertEqual((plan.action, plan.build), (Action.UPDATE, []))
+
+    def test_notices(self):
+        self.assertEqual(notice_section(VERSION), [DEVELOPMENT_NOTICE, "", UNOFFICIAL_NOTICE, ""])
+        self.assertEqual(notice_section(Version(1, 0, 0)), [UNOFFICIAL_NOTICE, ""])
 
 
 class BuiltCommitTest(unittest.TestCase):
