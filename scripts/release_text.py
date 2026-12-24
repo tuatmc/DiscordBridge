@@ -13,6 +13,11 @@ LOADERS = {
 }
 BETA = " (ベータ版)"
 SHA256 = "sha256:"
+DEVELOPMENT_NOTICE = "開発中のバージョン (1.0.0より前). / This is a development version (before 1.0.0)."
+UNOFFICIAL_NOTICE = (
+    "DiscordBridgeは非公式のもので, Discord Inc. とは関係ありません. "
+    "/ DiscordBridge is unofficial and not affiliated with Discord Inc."
+)
 
 
 class Jar(NamedTuple):
@@ -92,6 +97,11 @@ def table_row(module, jar):
     return f"| {module.runtime} | {module.minecraft} | {minimum} | `{jar.name}`{beta} | {sha256} |"
 
 
+def notice_section(version):
+    notices = [DEVELOPMENT_NOTICE] if version.is_development else []
+    return [line for notice in [*notices, UNOFFICIAL_NOTICE] for line in (notice, "")]
+
+
 def jar_section(modules, jars):
     return [
         "## jar",
@@ -149,6 +159,7 @@ def notes(plan, jars_directory, kept_directory):
     modules = all_modules()
     jars = jars_by_module(plan, modules, jars_directory, kept_directory)
     lines = [
+        *notice_section(plan.version),
         *jar_section(modules, jars),
         "",
         *usage_section(any(map(is_beta, modules))),
@@ -215,6 +226,8 @@ def update_status(plan, release):
         f"- 変わらないjar: {len(plan.keep)}個",
     ]
     leftovers = len(release.assets) - len(release.jars)
+    if release.prerelease != plan.version.is_development:
+        lines.append(f"- Pre-releaseの印を{'付ける' if plan.version.is_development else '外す'}")
     if leftovers:
         lines.append(f"- 前の実行の残り (`next-` とアップロードの途中のもの) を消す: {leftovers}個")
     if same:

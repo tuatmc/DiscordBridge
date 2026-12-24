@@ -10,7 +10,7 @@ from modules import ROOT, Module, affected, all_modules, git, parse_properties
 
 NUMBER = r"(0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}")
-RELEASE_FIELDS = "tagName,isDraft,body,assets"
+RELEASE_FIELDS = "tagName,isDraft,isPrerelease,body,assets"
 UPLOADED = "uploaded"
 NEXT = "next-"
 BUILT_FROM = "jarを作ったコミット: "
@@ -30,6 +30,11 @@ class Version(NamedTuple):
 
     def __str__(self):
         return f"{self.major}.{self.minor}.{self.patch}"
+
+    @property
+    def is_development(self):
+        """1.0.0より前の開発中のバージョン. リリースはPre-releaseにする."""
+        return self.major == 0
 
 
 class Action(enum.StrEnum):
@@ -54,6 +59,7 @@ class Release(NamedTuple):
     tag: str
     body: str
     assets: list[Asset]
+    prerelease: bool
 
     @property
     def jars(self):
@@ -132,7 +138,7 @@ def parse_release(data, tag):
     if data["tagName"] != tag:
         raise ReleaseError(f"{tag} を読んだが {data['tagName']} だった")
     assets = [Asset(asset["name"], asset["state"], asset.get("digest") or "") for asset in data["assets"]]
-    return Release(tag, data["body"], assets)
+    return Release(tag, data["body"], assets, data["isPrerelease"])
 
 
 def read_release(tag, path=None):
@@ -169,11 +175,15 @@ def changed_modules(commit, modules):
 
 
 def update_plan(version, release, modules, changed, commit, reason):
-    """changedは差で作り直すモジュールで, Noneなら全て. jarが1つでないモジュールも作り直す."""
+    """changedは差で作り直すモジュールで, Noneなら全て. jarが1つでないモジュールも作り直す.
+
+    Pre-releaseの印がバージョンと合わなければ, jarが変わらなくても更新する.
+    """
     jars = {module: jars_of(module, version, release.jars) for module in modules}
     build = [module for module in modules if changed is None or module in changed or len(jars[module]) != 1]
     keep = [jars[module][0] for module in modules if module not in build]
-    action = Action.UPDATE if build or len(keep) != len(release.assets) else Action.NONE
+    stale = len(keep) != len(release.assets) or release.prerelease != version.is_development
+    action = Action.UPDATE if build or stale else Action.NONE
     return Plan(version, action, build, keep, commit, reason)
 
 
@@ -193,6 +203,7 @@ def make_plan(release, full=False):
 def plan_json(plan):
     data = plan._asdict() | {
         "tag": plan.tag,
+        "prerelease": plan.version.is_development,
         "version": str(plan.version),
         "build": [str(module) for module in plan.build],
         "keep": [asset._asdict() for asset in plan.keep],
