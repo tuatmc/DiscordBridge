@@ -19,7 +19,7 @@ FABRIC_CONFIG = """<Configuration shutdownHook="disable">
 """
 COLOR = re.compile(r"\x1b\[[\d;]*m")
 ENTRY = re.compile(
-    r"^\[[\d:.]+\] \[.*?/(?P<level>[A-Z]+)\] \[(?P<logger>[^/\]\n]*)/[^\]\n]*\]: |^Exception in thread ",
+    r"^\[[\d:.]+\] \[.*?/(?P<level>[A-Z]+)\] \[(?P<logger>[^/\]\n]*)(?:/[^\]\n]*)?\]: |^Exception in thread ",
     re.MULTILINE,
 )
 MOD_LOGGER = re.compile(r"DiscordBridge|de\.su\.di\..+")

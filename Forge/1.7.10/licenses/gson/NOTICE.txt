@@ -1,0 +1,16 @@
+This mod bundles Gson @GSON_VERSION@ (com.google.code.gson:gson).
+Gson is copyright Google Inc. and contributors and is licensed under the
+Apache License, Version 2.0. See LICENSE.txt in this directory.
+
+Shadow relocates com.google.gson to dev.sugawa.discordbridge.libs.gson to
+avoid conflicts with Minecraft's Gson. The implementation is otherwise
+unchanged. Module metadata is omitted from the combined mod jar.
+
+Upstream source and license:
+https://github.com/google/gson/tree/gson-parent-@GSON_VERSION@
+https://github.com/google/gson/blob/gson-parent-@GSON_VERSION@/LICENSE
+
+Source jar:
+https://repo1.maven.org/maven2/com/google/code/gson/gson/@GSON_VERSION@/gson-@GSON_VERSION@-sources.jar
+
+DiscordBridge itself is licensed under the MIT License.

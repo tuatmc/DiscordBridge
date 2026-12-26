@@ -50,7 +50,8 @@ public final class LanguageService {
     public void start(MinecraftAccess minecraft, String language) {
         String version = minecraft.version();
         Path cache = minecraft.serverDirectory().resolve("discordbridge/lang").resolve(version);
-        vanilla = new VanillaLanguages(downloader, new LanguageCache(cache), version);
+        LanguageFormat format = minecraft.languageFormat();
+        vanilla = new VanillaLanguages(downloader, new LanguageCache(cache, format), version, format);
         vanillaEnglish = readEnglish(minecraft);
         current = new Translations(Map.of(), vanillaEnglish);
         change(language);
@@ -65,6 +66,12 @@ public final class LanguageService {
         startLoading(code.orElse(ENGLISH));
     }
 
+    /** 同じ言語でもModと手動翻訳を読み直す. バニラの取得済みキャッシュは再利用する. */
+    public synchronized void reload(String language) {
+        activeCode = Optional.empty();
+        change(language);
+    }
+
     /** 今の翻訳. 待たない. */
     public Translations current() {
         return current;
@@ -77,7 +84,7 @@ public final class LanguageService {
 
     private static Map<String, String> readEnglish(MinecraftAccess minecraft) {
         try (InputStream json = minecraft.openEnglish()) {
-            return LanguageFiles.parse(json);
+            return LanguageFiles.parse(json, minecraft.languageFormat());
         } catch (IOException e) {
             LOGGER.error("Could not read {} from the Minecraft server", ENGLISH, e);
             return Map.of();
@@ -124,7 +131,7 @@ public final class LanguageService {
             if (translations.isPresent()) {
                 return withMods(translations.get(), code);
             }
-            LOGGER.warn("Minecraft does not have the language {}. Using {}", code, ENGLISH);
+            LOGGER.warn("Minecraft does not have the language {}. Using {} for missing translations", code, ENGLISH);
         } catch (IOException | RuntimeException e) {
             LOGGER.warn(
                     "Could not download the language {}. Using {}. Run \"discordbridge reload\" to try again",
@@ -133,7 +140,7 @@ public final class LanguageService {
                     e);
             allowRetry(request);
         }
-        return Map.of();
+        return withMods(Map.of(), code);
     }
 
     private Map<String, String> withMods(Map<String, String> vanillaTranslations, String code) {

@@ -3,11 +3,13 @@ package dev.sugawa.discordbridge.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import dev.sugawa.discordbridge.text.Placeholders;
+import java.io.IOException;
 import java.io.StringReader;
 import java.util.Map;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,11 +26,13 @@ class ConfigItemsTest {
 
     @ParameterizedTest
     @EnumSource
-    void defaultJsonStaysValidAfterExpansion(NotificationType type) {
+    void defaultJsonStaysValidAfterExpansion(NotificationType type) throws IOException {
         String json = Placeholders.expandJson(ConfigItems.json(type).defaultValue(), VARIABLES);
         JsonReader reader = new JsonReader(new StringReader(json));
-        reader.setStrictness(Strictness.STRICT);
-        JsonObject message = JsonParser.parseReader(reader).getAsJsonObject();
+        reader.setLenient(false);
+        JsonObject message =
+                new Gson().getAdapter(JsonElement.class).read(reader).getAsJsonObject();
+        assertEquals(JsonToken.END_DOCUMENT, reader.peek());
         assertEquals(1, message.getAsJsonArray("embeds").size());
         assertFalse(json.replace("${message}", "").contains("${"));
     }

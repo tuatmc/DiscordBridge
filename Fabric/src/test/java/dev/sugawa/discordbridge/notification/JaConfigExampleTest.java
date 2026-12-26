@@ -23,7 +23,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class JaConfigExampleTest {
-    private static final Path EXAMPLE = Path.of("../../docs/config/ja_jp.toml");
+    private static final Path EXAMPLE =
+            Path.of(System.getProperty("discordbridge.configExample", "../../docs/config/ja_jp.toml"));
 
     @Test
     void exampleHasEveryItemInOrderAndValidJson() throws IOException {

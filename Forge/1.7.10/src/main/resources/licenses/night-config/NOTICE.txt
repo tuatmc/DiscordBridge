@@ -1,0 +1,19 @@
+This mod bundles Night Config @NIGHT_CONFIG_VERSION@
+(com.electronwill.night-config:core and com.electronwill.night-config:toml).
+Shadow relocates com.electronwill.nightconfig to
+dev.sugawa.discordbridge.libs.nightconfig to avoid conflicts with other mods.
+The library implementation is otherwise unchanged.
+
+Night Config is copyright TheElectronWill and contributors, and is licensed
+under the GNU Lesser General Public License v3.0. See LGPL-3.0.txt and
+GPL-3.0.txt in this directory.
+
+Source code of the bundled version @NIGHT_CONFIG_VERSION@:
+- https://repo1.maven.org/maven2/com/electronwill/night-config/core/@NIGHT_CONFIG_VERSION@/core-@NIGHT_CONFIG_VERSION@-sources.jar
+- https://repo1.maven.org/maven2/com/electronwill/night-config/toml/@NIGHT_CONFIG_VERSION@/toml-@NIGHT_CONFIG_VERSION@-sources.jar
+- https://github.com/TheElectronWill/night-config/tree/v@NIGHT_CONFIG_VERSION@
+
+To use a modified version, build the modified library, replace the Night Config
+dependencies in Forge/1.7.10/build.gradle.kts and config-file/build.gradle.kts,
+and run :Forge:1.7.10:assemble. The build applies the same package relocation.
+DiscordBridge itself is licensed under the MIT License.

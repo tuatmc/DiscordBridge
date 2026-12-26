@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,6 +118,22 @@ class BridgeServiceTest {
     }
 
     @Test
+    void reloadsTranslationsOnlyAfterConfigWasReadSuccessfully() throws Exception {
+        AtomicReference<String> override = new AtomicReference<>("before");
+        service = new BridgeService(config, code -> Map.of("override", override.get()), discord.apiBase());
+        service.start(new FakeMinecraft());
+        awaitTranslation("before");
+
+        override.set("after");
+        config.broken = true;
+        assertThrows(ConfigException.class, service::reload);
+        assertEquals("before", service.translations().find("override").orElseThrow());
+        config.broken = false;
+        service.reload();
+        awaitTranslation("after");
+    }
+
+    @Test
     void notifiesNewDestinationAfterChangeAndOldOneAfterRemoval() throws Exception {
         FakeGatewayPeer old = startRunning();
         service.update(List.of(new ConfigChange<>(ConfigItems.BOT_TOKEN, "new")));
@@ -140,6 +157,12 @@ class BridgeServiceTest {
         service.serverStarted();
         assertEquals("server_start", discord.next().content());
         return identified("token");
+    }
+
+    private void awaitTranslation(String expected) throws InterruptedException {
+        while (!service.translations().find("override").orElse("").equals(expected)) {
+            Thread.sleep(5);
+        }
     }
 
     private FakeGatewayPeer identified(String token) throws Exception {

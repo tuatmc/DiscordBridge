@@ -1,6 +1,7 @@
 package dev.sugawa.discordbridge.platform;
 
 import dev.sugawa.discordbridge.discord.incoming.ChatLine;
+import dev.sugawa.discordbridge.language.LanguageFormat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
@@ -13,8 +14,13 @@ public interface MinecraftAccess {
     /** サーバーのディレクトリ. */
     Path serverDirectory();
 
-    /** サーバーのjarの assets/minecraft/lang/en_us.json. */
+    /** サーバーのjarの英語リソース. 形式はlanguageFormatで指定する. */
     InputStream openEnglish() throws IOException;
+
+    /** バニラの英語リソースとダウンロードする言語ファイルの形式. */
+    default LanguageFormat languageFormat() {
+        return LanguageFormat.JSON;
+    }
 
     /** 全員のチャットに表示する. どのスレッドから呼んでもよい. */
     void broadcast(ChatLine line);

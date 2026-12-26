@@ -14,12 +14,19 @@ final class VanillaLanguages {
     private final AssetDownloader downloader;
     private final LanguageCache cache;
     private final String version;
+    private final LanguageFormat format;
 
     /** 取得元とキャッシュを受け取る. */
     VanillaLanguages(AssetDownloader downloader, LanguageCache cache, String version) {
+        this(downloader, cache, version, LanguageFormat.JSON);
+    }
+
+    /** 旧形式を扱う場合は形式を明示する. */
+    VanillaLanguages(AssetDownloader downloader, LanguageCache cache, String version, LanguageFormat format) {
         this.downloader = downloader;
         this.cache = cache;
         this.version = version;
+        this.format = format;
     }
 
     /** キャッシュから読み, 無ければ取得して保存する. Minecraftに無い言語なら空. */
@@ -29,11 +36,11 @@ final class VanillaLanguages {
     }
 
     private Optional<Map<String, String>> download(String code) throws IOException {
-        Optional<byte[]> json = downloader.download(version, "minecraft/lang/" + code + ".json");
+        Optional<byte[]> json = downloader.download(version, "minecraft/lang/" + format.resourceName(code));
         if (json.isEmpty()) {
             return Optional.empty();
         }
-        Map<String, String> translations = LanguageFiles.parse(new ByteArrayInputStream(json.get()));
+        Map<String, String> translations = LanguageFiles.parse(new ByteArrayInputStream(json.get()), format);
         save(code, json.get());
         return Optional.of(translations);
     }

@@ -127,7 +127,7 @@ public final class BridgeService implements DiscordBridge, BridgeControl {
 
     @Override
     public void reload() throws ConfigException {
-        apply(configProvider.load());
+        apply(configProvider.load(), true);
         send(NotificationType.BOTRELOAD, Map.of());
     }
 
@@ -151,10 +151,16 @@ public final class BridgeService implements DiscordBridge, BridgeControl {
     }
 
     private void apply(ConfigValues values) {
+        apply(values, false);
+    }
+
+    private void apply(ConfigValues values, boolean reloadLanguage) {
         boolean first = config == null;
         config = values;
         if (first) {
             language.start(minecraft, values.get(ConfigItems.LANGUAGE));
+        } else if (reloadLanguage) {
+            language.reload(values.get(ConfigItems.LANGUAGE));
         } else {
             language.change(values.get(ConfigItems.LANGUAGE));
         }

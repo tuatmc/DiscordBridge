@@ -38,7 +38,14 @@ subprojects {
     val loom = the<LoomGradleExtensionAPI>()
     loom.mods.register("discordbridge") { sourceSet(main.get()) }
 
+    val configFile = configurations.create("configFile") {
+        isCanBeConsumed = false
+        isTransitive = false
+    }
+
     dependencies {
+        configFile(project(":config-file"))
+        "compileOnly"(project(":config-file"))
         val modImplementation = if (isObfuscated) "modImplementation" else "implementation"
         "minecraft"("com.mojang:minecraft:$name")
         if (isObfuscated) "mappings"(loom.officialMojangMappings())
@@ -47,6 +54,12 @@ subprojects {
         nightConfig.forEach {
             "implementation"(it)
             "include"(it)
+        }
+    }
+
+    tasks.named<ProcessResources>("processResources") {
+        from(zipTree(configFile.elements.map { it.single() })) {
+            exclude("META-INF/MANIFEST.MF")
         }
     }
 

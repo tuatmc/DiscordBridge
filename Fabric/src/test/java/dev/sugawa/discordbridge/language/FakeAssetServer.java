@@ -27,10 +27,14 @@ final class FakeAssetServer implements AutoCloseable {
     private final Map<String, Gate> gates = new ConcurrentHashMap<>();
 
     FakeAssetServer(String version, Map<String, String> languages) throws IOException {
+        this(version, languages, ".json");
+    }
+
+    FakeAssetServer(String version, Map<String, String> languages, String extension) throws IOException {
         StringJoiner objects = new StringJoiner(",", "{\"objects\": {", "}}");
         languages.forEach((code, json) -> {
             files.put(objectPath(json), bytes(json));
-            objects.add("\"minecraft/lang/%s.json\": {\"hash\": \"%s\"}".formatted(code, sha1(json)));
+            objects.add("\"minecraft/lang/%s%s\": {\"hash\": \"%s\"}".formatted(code, extension, sha1(json)));
         });
         String details = "{\"assetIndex\": %s}".formatted(publish("/index.json", objects.toString()));
         String link = publish("/version.json", details);
