@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,11 +87,55 @@ class LanguageServiceTest {
     }
 
     @Test
-    void usesEnglishWhenHashDiffers() throws Exception {
+    void keepsModTranslationsWhenVanillaHashDiffers() throws Exception {
         server.corrupt(JAPANESE);
         start("ja_jp");
-        assertFinds(Map.of("both", "English", "mod", "English"));
+        assertFinds(Map.of("both", "English", "mod", "Modの日本語"));
         assertEquals(List.of(), cachedFiles());
+    }
+
+    @Test
+    void downloadsAndCachesLegacyJapaneseWithEnglishFallback() throws Exception {
+        server.close();
+        String japanese = "both=日本語\nmod=日本語\n";
+        server = new FakeAssetServer("1.7.10", Map.of("ja_JP", japanese), ".lang");
+        service = newService();
+        service.start(new LegacyMinecraft(directory), "ja-JP");
+        awaitLoading();
+        assertFinds(Map.of("both", "日本語", "mod", "Modの日本語", "english", "English", "englishMod", "Mod English"));
+        Path cached = directory.resolve("discordbridge/lang/1.7.10/ja_jp.lang");
+        assertEquals(japanese, Files.readString(cached));
+
+        int requests = server.requests.get();
+        service = newService();
+        service.start(new LegacyMinecraft(directory), "ja_jp");
+        awaitLoading();
+        assertFinds(Map.of("both", "日本語", "english", "English"));
+        assertEquals(requests, server.requests.get());
+    }
+
+    @Test
+    void keepsModTranslationsWhenVanillaDoesNotHaveLanguage() throws Exception {
+        service = newService(code -> code.equals("xx_xx") ? Map.of("mod", "Local override") : Map.of());
+        start("xx_xx");
+        assertFinds(Map.of("both", "English", "mod", "Local override"));
+    }
+
+    @Test
+    void reloadsSameLanguageOverridesWithoutDownloadingAgain() throws Exception {
+        AtomicReference<String> override = new AtomicReference<>("before");
+        service = newService(code -> Map.of("override", override.get()));
+        start("ja_jp");
+        assertFinds(Map.of("both", "日本語", "override", "before"));
+        int requests = server.requests.get();
+
+        override.set("after");
+        service.change("ja_jp");
+        assertFinds(Map.of("override", "before"));
+        service.reload("ja-JP");
+        awaitLoading();
+        assertFinds(Map.of("both", "日本語", "override", "after"));
+        assertEquals(requests, server.requests.get());
     }
 
     @Test
@@ -184,6 +229,27 @@ class LanguageServiceTest {
         public InputStream openEnglish() {
             String json = "{\"both\": \"English\", \"mod\": \"English\", \"english\": \"English\"}";
             return new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
+        }
+
+        @Override
+        public void broadcast(ChatLine line) {}
+    }
+
+    private record LegacyMinecraft(Path serverDirectory) implements MinecraftAccess {
+        @Override
+        public String version() {
+            return "1.7.10";
+        }
+
+        @Override
+        public LanguageFormat languageFormat() {
+            return LanguageFormat.LEGACY_LANG;
+        }
+
+        @Override
+        public InputStream openEnglish() {
+            return new ByteArrayInputStream(
+                    "both=English\nmod=English\nenglish=English\n".getBytes(StandardCharsets.UTF_8));
         }
 
         @Override

@@ -33,6 +33,10 @@ def install(server, module, loader, java):
     """サーバーを入れ, 起動するときにJavaに渡す引数を返す."""
     if module.runtime == "Fabric":
         return install_fabric(server, module.minecraft, loader)
+    if module.runtime == "Forge" and module.minecraft == "1.7.10":
+        from server_legacy import install as install_legacy
+
+        return install_legacy(server, loader, download)
     return install_forge(server, module.runtime, loader, java)
 
 
@@ -75,9 +79,10 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def write_settings(server):
+def write_settings(server, legacy=False):
+    level_type = "FLAT" if legacy else "minecraft\\:flat"
     (server / "eula.txt").write_text("eula=true\n")
     (server / "server.properties").write_text(
         f"server-ip=127.0.0.1\nserver-port={free_port()}\n"
-        "level-type=minecraft\\:flat\ngenerate-structures=false\nsync-chunk-writes=false\n"
+        f"level-type={level_type}\ngenerate-structures=false\nsync-chunk-writes=false\n"
     )

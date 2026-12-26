@@ -1,5 +1,8 @@
 pluginManagement {
     repositories {
+        maven("https://nexus.gtnewhorizons.com/repository/public/") {
+            content { includeGroupByRegex("com\\.gtnewhorizons(\\..*)?") }
+        }
         exclusiveContent {
             forRepository { maven("https://maven.fabricmc.net/") }
             filter { includeGroupAndSubgroups("net.fabricmc") }
@@ -11,6 +14,7 @@ pluginManagement {
 rootProject.name = "DiscordBridge"
 
 include("core")
+include("config-file")
 
 for (runtime in listOf("Fabric", "Forge", "NeoForge")) {
     rootDir.resolve(runtime)

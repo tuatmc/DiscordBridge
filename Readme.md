@@ -1,5 +1,7 @@
 # DiscordBridge
 
+Forge 1.7.10のGTNH向けJava 21+版については[導入と制約](docs/ja/forge-1.7.10.md)を参照してください。
+
 ## ダウンロード
 
 [Releases](https://github.com/tuatmc/DiscordBridge/releases/latest) のページから,使うローダーとMinecraftのバージョンのjarを取る.

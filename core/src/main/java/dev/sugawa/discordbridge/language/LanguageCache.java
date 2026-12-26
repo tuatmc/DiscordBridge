@@ -15,10 +15,17 @@ final class LanguageCache {
     private static final Logger LOGGER = LoggerFactory.getLogger("DiscordBridge");
 
     private final Path directory;
+    private final LanguageFormat format;
 
     /** 置くディレクトリを指定する. 無ければ書くときに作る. */
     LanguageCache(Path directory) {
+        this(directory, LanguageFormat.JSON);
+    }
+
+    /** 保存する言語ファイルの形式も指定する. */
+    LanguageCache(Path directory, LanguageFormat format) {
         this.directory = directory;
+        this.format = format;
     }
 
     /** 無いか壊れていれば空. */
@@ -28,7 +35,7 @@ final class LanguageCache {
             return Optional.empty();
         }
         try (InputStream json = Files.newInputStream(file)) {
-            return Optional.of(LanguageFiles.parse(json)).filter(translations -> !translations.isEmpty());
+            return Optional.of(LanguageFiles.parse(json, format)).filter(translations -> !translations.isEmpty());
         } catch (IOException e) {
             LOGGER.warn("Ignored a broken language file: {}", file, e);
             return Optional.empty();
@@ -38,7 +45,7 @@ final class LanguageCache {
     /** 書き終えてから置き換える. 途中で止まっても元のファイルは変わらない. */
     synchronized void write(String code, byte[] json) throws IOException {
         Files.createDirectories(directory);
-        Path temporary = directory.resolve(code + ".json.tmp");
+        Path temporary = directory.resolve(code + "." + format.extension() + ".tmp");
         try {
             Files.write(temporary, json);
             Files.move(temporary, file(code), StandardCopyOption.ATOMIC_MOVE);
@@ -48,6 +55,6 @@ final class LanguageCache {
     }
 
     private Path file(String code) {
-        return directory.resolve(code + ".json");
+        return directory.resolve(code + "." + format.extension());
     }
 }

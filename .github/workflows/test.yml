@@ -72,7 +72,7 @@ jobs:
             21
             25
       - run: echo "JDK_21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - run: ./gradlew --no-daemon --console=plain :spotlessCheck :lint
+      - run: ./gradlew --no-daemon --console=plain :spotlessCheck :lint :core:test :config-file:test
       - name: Show how the release would change
         if: >-
           !cancelled()

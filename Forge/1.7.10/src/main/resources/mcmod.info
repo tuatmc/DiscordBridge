@@ -1,0 +1,13 @@
+[
+  {
+    "modid": "discordbridge",
+    "name": "DiscordBridge",
+    "description": "Discord chat integration for GTNH with Java 21 or later.",
+    "version": "${modVersion}",
+    "mcversion": "1.7.10",
+    "authorList": ["DiscordBridge contributors"],
+    "requiredMods": ["lwjgl3ify"],
+    "dependencies": ["lwjgl3ify"],
+    "useDependencyInformation": true
+  }
+]

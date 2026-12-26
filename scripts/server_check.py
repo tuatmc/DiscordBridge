@@ -99,7 +99,7 @@ def install_and_check(server, target, loader):
     (server / "mods").mkdir()
     arguments = install(server, target.module, loader, target.java)
     shutil.copy(target.jar, server / "mods")
-    write_settings(server)
+    write_settings(server, legacy=target.module.minecraft == "1.7.10")
     log = server / "console.log"
     with running([target.java, MEMORY, *arguments, "nogui"], server, log) as process:
         check_console(Console(process, log))

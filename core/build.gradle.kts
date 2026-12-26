@@ -7,6 +7,25 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 dependencies {
     compileOnly(libs.gson)
     compileOnly(libs.slf4j.api)
+
+    testImplementation(libs.gson)
+    testImplementation(libs.slf4j.api)
+    testImplementation(libs.night.config.core)
+    testImplementation(libs.night.config.toml)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
+}
+
+// Minecraftを参照しないテストは, どのローダーも取得せずに実行できる.
+sourceSets.test {
+    java.srcDir(rootProject.file("Fabric/src/test/java"))
+    java.exclude("dev/sugawa/discordbridge/minecraft/**")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("discordbridge.configExample", rootProject.file("docs/config/ja_jp.toml").absolutePath)
 }
 
 tasks.withType<JavaCompile>().configureEach {

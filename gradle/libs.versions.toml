@@ -2,6 +2,8 @@
 fabric-loom = "1.20.2"
 forge-gradle = "7.0.42"
 neoforge-moddev = "2.0.150"
+retrofutura-gradle = "2.0.6"
+shadow = "9.6.1"
 gson = "2.10.1"
 slf4j = "2.0.9"
 night-config = "3.9.0"
@@ -25,4 +27,6 @@ fabric-loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }
 fabric-loom-remap = { id = "net.fabricmc.fabric-loom-remap", version.ref = "fabric-loom" }
 forge-gradle = { id = "net.minecraftforge.gradle", version.ref = "forge-gradle" }
 neoforge-moddev = { id = "net.neoforged.moddev", version.ref = "neoforge-moddev" }
+retrofutura-gradle = { id = "com.gtnewhorizons.retrofuturagradle", version.ref = "retrofutura-gradle" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

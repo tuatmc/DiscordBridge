@@ -52,12 +52,15 @@ mise run test
 | ディレクトリ | あるもの |
 | --- | --- |
 | `core/src/main` | DiscordBridgeのコードでMinecraftを参照しない |
+| `config-file/src` | FabricとForge 1.7.10で共有するTOMLの読み書きとそのテスト |
 | `core/src/minecraft` | Minecraftを参照して,ランタイムに触れないコードとリソース. |
 | `core/src/minecraft-<バージョン>` | 上のうち,そのMinecraftのバージョン以降で違うコードとリソース |
 | `<ランタイム>/src` | バージョンで変わらない,ランタイムに触れるコードとリソース. |
 | `<ランタイム>/<バージョン>/src` | そのバージョン以降で違う,ランタイムに触れるコードとリソース |
 | `<ランタイム>/<バージョン>/gradle.properties` | そのバージョンで使うJDKとローダーのバージョン |
 | `Fabric/src/test` | 共有するコードのテスト |
+
+Forge 1.7.10は現行ForgeとAPIが異なるため, `Forge/1.7.10/src`だけを独立してコンパイルします。`source-layer=false`で後のMinecraftのソース層からも除外します。RetroFuturaGradleでSRGへ変換し, 共通coreとconfig-fileをライブラリとともにshadeします。Java 21以降のGTNH用で, [導入と検証](forge-1.7.10.md)を参照してください。Minecraft非依存の共有テストは`:core:test`でも実行できます。
 
 ### 対応するバージョン
 

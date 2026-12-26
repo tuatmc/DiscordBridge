@@ -7,6 +7,9 @@ plugins {
 }
 
 subprojects {
+    // Legacy Forge uses RetroFuturaGradle and its own adapter sources.
+    if (name == "1.7.10") return@subprojects
+
     apply(plugin = "java")
     apply(plugin = "net.minecraftforge.gradle")
     apply(from = rootProject.file("gradle/mod.gradle.kts"))

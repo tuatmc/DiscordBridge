@@ -1,5 +1,6 @@
 import groovy.json.JsonOutput
 import java.lang.module.ModuleDescriptor.Version
+import java.util.Properties
 
 /** Mixinのクラスを集めて設定ファイルを作る. */
 @CacheableTask
@@ -129,6 +130,12 @@ val versionedSources = listOf(
 fun layersUpToThisVersion(parent: File, prefix: String, sourcePath: String): List<File> {
     val directoryName = Regex(Regex.escape(prefix) + """\d+(\.\d+)+""")
     return parent.listFiles { file -> file.name.matches(directoryName) }.orEmpty()
+        .filter { directory ->
+            val properties = Properties()
+            directory.resolve("gradle.properties").takeIf { it.isFile }?.inputStream()?.use(properties::load)
+            // 独立した旧APIのソースを, 後のMinecraftの層へ混ぜない.
+            properties.getProperty("source-layer") != "false"
+        }
         .associateBy { Version.parse(it.name.removePrefix(prefix)) }
         .filterKeys { it <= Version.parse(minecraftVersion) }
         .toSortedMap()
