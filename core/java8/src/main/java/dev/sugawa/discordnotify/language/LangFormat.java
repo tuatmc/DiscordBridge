@@ -18,7 +18,6 @@ import java.util.stream.Collectors;
 
 /** The .lang files of Minecraft 1.12.2 and older. */
 public final class LangFormat implements LanguageFormat {
-    private static final Pattern NUMBER_FORMAT = Pattern.compile("%(\\d+\\$)?[\\d.]*[df]");
     /** With this comment, Forge reads the file as Properties. */
     private static final Pattern PROPERTIES_MARK = Pattern.compile("#\\s*PARSE_ESCAPES\\s*");
 
@@ -40,7 +39,7 @@ public final class LangFormat implements LanguageFormat {
         boolean isProperties =
                 lines.stream().anyMatch(line -> PROPERTIES_MARK.matcher(line).matches());
         Map<String, String> translations = isProperties ? parseProperties(lines) : parseLines(lines);
-        translations.replaceAll((key, text) -> NUMBER_FORMAT.matcher(text).replaceAll("%$1s"));
+        translations.replaceAll((key, text) -> NumberFormats.toText(text));
         return translations;
     }
 

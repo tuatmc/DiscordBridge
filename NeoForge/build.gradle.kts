@@ -6,7 +6,8 @@ subprojects {
         apply(from = rootProject.file("gradle/mod.gradle.kts"))
         addNeoForge()
         registerMod()
-        if (hidesLibraries()) showCoreInDevelopment()
+        if (property("core") == "java8") distributeShadedJar()
+        if (hidesLibraries()) showLibrariesInDevelopment()
         registerRuns()
         fillModsToml()
     }
@@ -29,8 +30,14 @@ fun Project.registerMod() {
 /** In development, NeoForge before 1.21.9 hides the jars on the classpath that are not mods. */
 fun Project.hidesLibraries() = GradleVersion.version(extra["minecraft"] as String) < GradleVersion.version("1.21.9")
 
-fun Project.showCoreInDevelopment() {
-    dependencies { "additionalRuntimeClasspath"(project(":core:${property("core")}")) }
+fun Project.showLibrariesInDevelopment() {
+    val libraries = if (property("core") == "java8") files(tasks.named("librariesForRuns")) else project(":core:java21")
+    dependencies { "additionalRuntimeClasspath"(libraries) }
+}
+
+/** The shaded jar already has the final names, because NeoForge runs with those of Mojang. */
+fun Project.distributeShadedJar() {
+    tasks.named("assemble") { dependsOn("shadowJar") }
 }
 
 fun Project.registerRuns() {
@@ -53,6 +60,6 @@ fun Project.fillModsToml() {
         )
     tasks.named<ProcessResources>("processResources") {
         inputs.properties(properties)
-        filesMatching("META-INF/neoforge.mods.toml") { expand(properties) }
+        filesMatching(listOf("META-INF/neoforge.mods.toml", "META-INF/mods.toml")) { expand(properties) }
     }
 }
