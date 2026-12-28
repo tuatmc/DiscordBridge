@@ -17,4 +17,4 @@ Source code of the bundled version @NIGHT_CONFIG_VERSION@:
   https://github.com/TheElectronWill/night-config/tree/v@NIGHT_CONFIG_VERSION@
 
 You may replace the nested jars with a modified version of Night Config.
-DiscordBridge itself is licensed under the MIT License.
+DiscordNotify itself is licensed under the MIT License.

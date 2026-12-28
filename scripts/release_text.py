@@ -15,8 +15,8 @@ BETA = " (ベータ版)"
 SHA256 = "sha256:"
 DEVELOPMENT_NOTICE = "開発中のバージョン (1.0.0より前). / This is a development version (before 1.0.0)."
 UNOFFICIAL_NOTICE = (
-    "DiscordBridgeは非公式のもので, Discord Inc. とは関係ありません. "
-    "/ DiscordBridge is unofficial and not affiliated with Discord Inc."
+    "DiscordNotifyは非公式のもので, Discord Inc. とは関係ありません. "
+    "/ DiscordNotify is unofficial and not affiliated with Discord Inc."
 )
 
 

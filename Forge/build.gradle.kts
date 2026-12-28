@@ -14,7 +14,7 @@ subprojects {
     val main = the<SourceSetContainer>().named("main")
     val minecraft = the<MinecraftExtensionForProject>()
     val forgeGradle = the<ForgeGradleExtension>()
-    val mixinConfig = "discordbridge.mixins.json"
+    val mixinConfig = "discordnotify.mixins.json"
     val isObfuscated = findProperty("obfuscated") == "true"
 
     the<ToolsExtension>().configure("slimelauncher") {
@@ -27,7 +27,7 @@ subprojects {
         configureEach {
             workingDir = layout.projectDirectory.dir("run")
             args("--mixin.config=$mixinConfig")
-            mods.register("discordbridge") { source(main.get()) }
+            mods.register("discordnotify") { source(main.get()) }
         }
         register("client")
         register("server") { args("--nogui") }

@@ -109,7 +109,7 @@ def require_not_older(version):
 
 def jar_prefix(version, module):
     """モジュールのjar名の前置き. 名前の残りの規則はGradleだけが決める."""
-    return f"discordbridge-{version}-{module.runtime.lower()}-{module.minecraft}-"
+    return f"discordnotify-{version}-{module.runtime.lower()}-{module.minecraft}-"
 
 
 def is_jar_of(name, version, module):
