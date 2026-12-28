@@ -1,0 +1,31 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "discordnotify"
+version = "${version}"
+displayName = "DiscordNotify"
+authors = "sugawa"
+displayURL = "https://github.com/tuatmc/DiscordNotify"
+description = "Connects a Minecraft server with Discord."
+logoFile = "discordnotify.png"
+# Players do not need the mod
+displayTest = "IGNORE_SERVER_VERSION"
+
+# FML 1 reads mandatory, FML 2 reads type
+[[dependencies.discordnotify]]
+modId = "neoforge"
+mandatory = true
+type = "required"
+versionRange = "${neoforge}"
+ordering = "NONE"
+side = "SERVER"
+
+[[dependencies.discordnotify]]
+modId = "minecraft"
+mandatory = true
+type = "required"
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "SERVER"
