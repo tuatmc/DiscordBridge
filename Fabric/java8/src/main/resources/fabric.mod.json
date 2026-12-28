@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "discordnotify",
+  "version": "${version}",
+  "name": "DiscordNotify",
+  "description": "Connects a Minecraft server with Discord.",
+  "authors": ["sugawa"],
+  "contact": {
+    "sources": "https://github.com/tuatmc/DiscordNotify"
+  },
+  "license": "MIT",
+  "icon": "discordnotify.png",
+  "environment": "server",
+  "entrypoints": {
+    "server": ["dev.sugawa.discordnotify.fabric.DiscordNotifyFabric"]
+  },
+  "mixins": ["discordnotify.mixins.json"],
+  "depends": {
+    "fabricloader": "${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}",
+    "fabric": "${fabricApi}"
+  }
+}

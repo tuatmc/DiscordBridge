@@ -1,0 +1,11 @@
+[
+  {
+    "modid": "discordnotify",
+    "name": "DiscordNotify",
+    "description": "Connects a Minecraft server with Discord.",
+    "version": "${version}",
+    "url": "https://github.com/tuatmc/DiscordNotify",
+    "authorList": ["sugawa"],
+    "logoFile": "discordnotify.png"
+  }
+]

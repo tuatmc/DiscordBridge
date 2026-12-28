@@ -1,0 +1,29 @@
+modLoader = "javafml"
+loaderVersion = "[${loader},)"
+license = "MIT"
+# Forge for 1.13.2 and early 1.14 reads it only here, not in [[mods]]
+logoFile = "discordnotify.png"
+
+[[mods]]
+modId = "discordnotify"
+version = "${version}"
+displayName = "DiscordNotify"
+authors = "sugawa"
+displayURL = "https://github.com/tuatmc/DiscordNotify"
+description = "Connects a Minecraft server with Discord."
+# Players do not need the mod. Forge reads this from 40.2.14 and 41.0.15
+displayTest = "IGNORE_SERVER_VERSION"
+
+[[dependencies.discordnotify]]
+modId = "forge"
+mandatory = true
+versionRange = "${forge}"
+ordering = "NONE"
+side = "SERVER"
+
+[[dependencies.discordnotify]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "SERVER"
