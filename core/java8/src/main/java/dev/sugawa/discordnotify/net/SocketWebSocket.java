@@ -4,6 +4,8 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /** A WebSocket on a socket. One thread opens and reads, another one sends. */
 final class SocketWebSocket implements WebSocketLink {
@@ -17,8 +19,8 @@ final class SocketWebSocket implements WebSocketLink {
     private final FrameWriter writer = new FrameWriter(connection);
     private final MessageAssembler messages = new MessageAssembler();
     private final Object delivery = new Object();
+    private final CountDownLatch endReported = new CountDownLatch(1);
     private volatile boolean finished;
-    private Thread reading;
 
     /** Takes the limit for opening, and who receives the events. */
     SocketWebSocket(URI url, Duration timeout, WebSocketEvents events) {
@@ -55,7 +57,6 @@ final class SocketWebSocket implements WebSocketLink {
     }
 
     private void run() {
-        reading = Thread.currentThread();
         try {
             open();
         } catch (IOException | InterruptedException | RuntimeException e) {
@@ -114,7 +115,7 @@ final class SocketWebSocket implements WebSocketLink {
         try {
             writer.run();
         } catch (IOException e) {
-            awaitReading();
+            awaitEnd();
             fail(e);
             closeConnection();
         } catch (InterruptedException stopped) {
@@ -122,9 +123,9 @@ final class SocketWebSocket implements WebSocketLink {
         }
     }
 
-    private void awaitReading() {
+    private void awaitEnd() {
         try {
-            reading.join(LAST_WORK_MILLIS);
+            endReported.await(LAST_WORK_MILLIS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         }
@@ -140,6 +141,7 @@ final class SocketWebSocket implements WebSocketLink {
             finished = true;
             lastEvent.run();
         });
+        endReported.countDown();
     }
 
     /** Both threads can report the end. */
