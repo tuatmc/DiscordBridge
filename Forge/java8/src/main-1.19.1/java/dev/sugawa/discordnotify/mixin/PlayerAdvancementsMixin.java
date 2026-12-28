@@ -24,9 +24,4 @@ abstract class PlayerAdvancementsMixin {
     private void discordnotify$startAdvancement(CallbackInfoReturnable<Boolean> callback) {
         PlayerAction.ADVANCEMENT.start(((PlayerAdvancements) (Object) this).player);
     }
-
-    @Inject(method = AWARD, at = @At("RETURN"), remap = false)
-    private void discordnotify$endAdvancement(CallbackInfoReturnable<Boolean> callback) {
-        PlayerAction.ADVANCEMENT.end();
-    }
 }
