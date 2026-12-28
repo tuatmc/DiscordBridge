@@ -10,7 +10,7 @@ pluginManagement {
 
 rootProject.name = "DiscordNotify"
 
-include("core")
+include("core:java8", "core:java21")
 
 for (runtime in listOf("Fabric", "Forge", "NeoForge")) {
     rootDir.resolve(runtime)

@@ -82,7 +82,7 @@ def existing_jar(path):
 
 
 def find_java(properties):
-    variable = "JDK_21" if required(properties, "java-version") == "21" else "JAVA_HOME"
+    variable = "JDK21" if required(properties, "java-version") == "21" else "JAVA_HOME"
     java = pathlib.Path(os.environ.get(variable, ""), "bin", "java.exe" if WINDOWS else "java")
     if not java.is_absolute() or not java.is_file():
         raise CheckFailed(f"環境変数 {variable} にJDKの場所が要る")

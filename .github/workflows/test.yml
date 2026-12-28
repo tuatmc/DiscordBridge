@@ -69,10 +69,20 @@ jobs:
         with:
           distribution: temurin
           java-version: |
+            8
+            17
             21
             25
-      - run: echo "JDK_21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - run: printf '%s\n' "JDK8=$JAVA_HOME_8_X64" "JDK17=$JAVA_HOME_17_X64" "JDK21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon --console=plain :spotlessCheck :lint
+      - run: ./gradlew --no-daemon --console=plain -p core check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failure-core
+          path: core/*/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Show how the release would change
         if: >-
           !cancelled()

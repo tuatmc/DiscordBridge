@@ -175,8 +175,8 @@ val core = configurations.create("core") {
 }
 
 dependencies {
-    core(project(":core"))
-    "compileOnly"(project(":core"))
+    core(project(":core:java21"))
+    "compileOnly"(project(":core:java21"))
 }
 
 /** 利用者に求める最低のバージョンを, メタデータでの名前ごとに返す. */
@@ -203,6 +203,8 @@ tasks.named<ProcessResources>("processResources") {
     }
     from(zipTree(core.elements.map { it.single() })) {
         exclude("META-INF/MANIFEST.MF")
+        // Forge and NeoForge have config providers of their own
+        if (runtimeProject.name != "Fabric") exclude("dev/sugawa/discordnotify/config/toml/**")
     }
 }
 

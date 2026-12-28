@@ -30,7 +30,7 @@ jobs:
             21
             25
       - run: |
-          echo "JDK_21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "JDK21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "ARTIFACT=${MODULE/:/-}" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon --console=plain ":$MODULE:build"
       - run: python3 scripts/server_check.py "$MODULE" --accept-eula

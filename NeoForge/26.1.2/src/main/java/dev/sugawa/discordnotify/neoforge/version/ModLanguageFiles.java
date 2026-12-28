@@ -1,6 +1,6 @@
 package dev.sugawa.discordnotify.neoforge.version;
 
-import dev.sugawa.discordnotify.language.LanguageFiles;
+import dev.sugawa.discordnotify.language.JsonFormat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -13,18 +13,18 @@ import net.neoforged.neoforgespi.locating.IModFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Modのファイルにある言語ファイル. */
+/** Language files in the file of a mod. */
 public final class ModLanguageFiles {
     private static final Logger LOGGER = LoggerFactory.getLogger("DiscordNotify");
 
     private ModLanguageFiles() {}
 
-    /** assets/(任意)/lang/(languageCode).json をまとめて読む. 壊れたファイルは飛ばしてログに出す. */
+    /** Merges assets/(any)/lang/(languageCode).json. Logs and skips broken files. */
     public static Map<String, String> read(IModFile file, String languageCode) {
         Map<String, String> translations = new HashMap<>();
         find(file, languageCode).forEach((path, resource) -> {
             try (InputStream json = resource.open()) {
-                translations.putAll(LanguageFiles.parse(json));
+                translations.putAll(new JsonFormat().parse(json));
             } catch (IOException e) {
                 LOGGER.warn("Skipped a broken language file: {} in {}", path, file.getFileName(), e);
             }

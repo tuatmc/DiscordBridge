@@ -1,6 +1,8 @@
 package dev.sugawa.discordnotify.minecraft;
 
 import dev.sugawa.discordnotify.discord.incoming.ChatLine;
+import dev.sugawa.discordnotify.language.JsonFormat;
+import dev.sugawa.discordnotify.language.LanguageFormat;
 import dev.sugawa.discordnotify.minecraft.version.OpenUrlEvents;
 import dev.sugawa.discordnotify.platform.MinecraftAccess;
 import java.io.FileNotFoundException;
@@ -14,13 +16,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 
-/** 動いているサーバーの機能. */
+/** The running server. */
 public final class ServerAccess implements MinecraftAccess {
     private static final String ENGLISH = "assets/minecraft/lang/en_us.json";
 
     private final MinecraftServer server;
 
-    /** サーバーを受け取る. */
+    /** Takes the server. */
     public ServerAccess(MinecraftServer server) {
         this.server = server;
     }
@@ -35,7 +37,12 @@ public final class ServerAccess implements MinecraftAccess {
         return server.getServerDirectory();
     }
 
-    /** FabricではModのjarが先に見つかるので, Minecraftのjarのものを優先する. */
+    @Override
+    public LanguageFormat languageFormat() {
+        return new JsonFormat();
+    }
+
+    /** Prefers the file in the Minecraft jar, because on Fabric the jars of mods are found first. */
     @Override
     public InputStream openEnglish() throws IOException {
         Optional<URL> english = findInMinecraftJar();
@@ -63,14 +70,14 @@ public final class ServerAccess implements MinecraftAccess {
         server.execute(() -> broadcastWhileRunning(message));
     }
 
-    /** 停止した後の execute は呼び出し元のスレッドで動くので, その時は何もしない. */
+    /** Does nothing after a stop, because execute then runs on the calling thread. */
     private void broadcastWhileRunning(Component message) {
         if (server.isSameThread() && !server.isStopped()) {
             server.getPlayerList().broadcastSystemMessage(message, false);
         }
     }
 
-    /** 本文の後に, クリックでURLを開く [ファイル名] を並べる. */
+    /** The text, followed by a [file name] for each attachment that opens its URL. */
     static Component toComponent(ChatLine line) {
         MutableComponent message = Component.literal(line.text().stripTrailing());
         for (ChatLine.Attachment attachment : line.attachments()) {

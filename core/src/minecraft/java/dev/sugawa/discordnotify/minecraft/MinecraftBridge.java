@@ -3,7 +3,10 @@ package dev.sugawa.discordnotify.minecraft;
 import com.mojang.brigadier.CommandDispatcher;
 import dev.sugawa.discordnotify.BridgeService;
 import dev.sugawa.discordnotify.DiscordNotify;
+import dev.sugawa.discordnotify.EventGuard;
+import dev.sugawa.discordnotify.generated.ModVersion;
 import dev.sugawa.discordnotify.minecraft.version.AdvancementDisplays;
+import dev.sugawa.discordnotify.net.Transports;
 import dev.sugawa.discordnotify.notification.PlayerInfo;
 import dev.sugawa.discordnotify.platform.ConfigProvider;
 import dev.sugawa.discordnotify.platform.ModTranslations;
@@ -12,64 +15,60 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
- * ランタイムがイベントを渡す窓口. 例外はログに出し, Minecraftを止めない.
- * コンストラクタと registerCommands を除き, サーバースレッドから呼ぶ.
+ * Takes the events of the loader. Exceptions are logged and never stop Minecraft.
+ * Everything but the constructor and registerCommands is called from the server thread.
  */
 public final class MinecraftBridge {
-    private static final Logger LOGGER = LoggerFactory.getLogger("DiscordNotify");
-
     private final DiscordNotify bridge;
 
-    /** ランタイムの実装を受け取る. */
-    public MinecraftBridge(ConfigProvider config, ModTranslations modTranslations) {
-        this.bridge = new BridgeService(config, modTranslations);
+    /** Takes what the loader provides. */
+    public MinecraftBridge(ConfigProvider config, ModTranslations translations) {
+        this.bridge = new BridgeService(Transports.create(), ModVersion.VALUE, config, translations);
     }
 
-    /** コマンドを登録する. */
+    /** Registers the commands. */
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        runSafely("register the commands", () -> BridgeCommands.register(dispatcher, bridge.commands()));
+        EventGuard.run("register the commands", () -> BridgeCommands.register(dispatcher, bridge.commands()));
     }
 
-    /** サーバーの開始. */
+    /** The server is starting. */
     public void onServerStarting(MinecraftServer server) {
-        runSafely("start", () -> bridge.start(new ServerAccess(server)));
+        EventGuard.run("start", () -> bridge.start(new ServerAccess(server)));
     }
 
-    /** サーバーの起動完了. */
+    /** The server has started. */
     public void onServerStarted() {
-        runSafely("handle the server start", bridge::serverStarted);
+        EventGuard.run("handle the server start", bridge::serverStarted);
     }
 
-    /** サーバーの停止. 2回呼んでもよい. */
+    /** The server is stopping. May be called twice. */
     public void onServerStopping() {
-        runSafely("stop", bridge::stop);
+        EventGuard.run("stop", bridge::stop);
     }
 
-    /** 参加. */
+    /** A player joined. */
     public void onPlayerJoin(ServerPlayer player) {
-        runSafely("handle a player join", () -> bridge.playerJoined(toPlayerInfo(player)));
+        EventGuard.run("handle a player join", () -> bridge.playerJoined(toPlayerInfo(player)));
     }
 
-    /** 退出. */
+    /** A player left. */
     public void onPlayerLeave(ServerPlayer player) {
-        runSafely("handle a player leave", () -> bridge.playerLeft(toPlayerInfo(player)));
+        EventGuard.run("handle a player leave", () -> bridge.playerLeft(toPlayerInfo(player)));
     }
 
-    /** チャット. */
+    /** A chat message. */
     public void onChat(ServerPlayer player, Component message) {
-        runSafely("handle a chat message", () -> bridge.playerChatted(toPlayerInfo(player), render(message)));
+        EventGuard.run("handle a chat message", () -> bridge.playerChatted(toPlayerInfo(player), render(message)));
     }
 
     /**
-     * 進捗の達成. 表示の無い進捗 (レシピなど) も渡してよい.
-     * 偽のプレイヤーが参加中の持ち主の進捗を進めたときは, 持ち主の達成とする.
+     * An earned advancement. Advancements without a display, such as recipes, may be passed too.
+     * If a fake player advanced its owner, who is online, the owner earned it.
      */
     public void onAdvancement(ServerPlayer player, AdvancementHolder advancement) {
-        runSafely("handle an advancement", () -> {
+        EventGuard.run("handle an advancement", () -> {
             ServerPlayer online = findOnline(player);
             if (online != null) {
                 notifyAdvancement(online, advancement);
@@ -86,16 +85,16 @@ public final class MinecraftBridge {
                 .ifPresent(title -> bridge.advancementEarned(toPlayerInfo(player), render(title)));
     }
 
-    /** 死亡. CombatTracker が消える前 (die の先頭) に呼ぶ. 参加していない偽のプレイヤーは通知しない. */
+    /** A death. Called at the head of die, before the CombatTracker is reset. Ignores fake players, who are not online. */
     public void onDeath(ServerPlayer player) {
-        runSafely("handle a player death", () -> {
+        EventGuard.run("handle a player death", () -> {
             if (findOnline(player) == player) {
                 bridge.playerDied(toPlayerInfo(player), render(deathMessage(player)));
             }
         });
     }
 
-    /** 同じUUIDで参加しているか, 参加の途中のプレイヤー. いなければ null. */
+    /** The player with this UUID who is online or joining. Null if there is none. */
     private static ServerPlayer findOnline(ServerPlayer player) {
         return OnlinePlayers.find(player.level().getServer(), player.getUUID());
     }
@@ -110,13 +109,5 @@ public final class MinecraftBridge {
 
     private String render(Component component) {
         return ComponentText.render(component, bridge.translations());
-    }
-
-    private static void runSafely(String action, Runnable task) {
-        try {
-            task.run();
-        } catch (RuntimeException | LinkageError e) {
-            LOGGER.error("Failed to {}", action, e);
-        }
     }
 }
