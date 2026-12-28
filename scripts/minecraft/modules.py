@@ -25,11 +25,6 @@ def read(text):
     return dict(line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#"))
 
 
-def is_declaration(file):
-    """Is it the file of a module that declares its ranges? The old modules of Forge and NeoForge do not."""
-    return "minecraftRange" in read(file.read_text())
-
-
 def substitute(file, pattern, replacement):
     """Replace exactly one match. Any other count means the file changed its form, so stop."""
     text, replaced = re.subn(pattern, lambda _: replacement, file.read_text(encoding="utf-8"), flags=re.MULTILINE)
@@ -94,8 +89,7 @@ class Module:
 def modules(runtime=None):
     """Return the modules of a runtime, or all of them, from the oldest Minecraft to the newest."""
     runtimes = [runtime] if runtime else RUNTIMES
-    found = [Module(r, file.parent.name) for r in runtimes for file in (ROOT / r).glob(f"*/{DECLARATION}")
-             if is_declaration(file)]
+    found = [Module(r, file.parent.name) for r in runtimes for file in (ROOT / r).glob(f"*/{DECLARATION}")]
     return sorted(found, key=lambda module: (RUNTIMES.index(module.runtime), parse(module.name)))
 
 

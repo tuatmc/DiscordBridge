@@ -1,9 +1,0 @@
-{
-  "pack": {
-    "description": "DiscordNotify",
-    "pack_format": 34,
-    "supported_formats": [34, 99999],
-    "min_format": 34,
-    "max_format": 99999
-  }
-}
