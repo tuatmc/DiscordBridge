@@ -14,11 +14,11 @@ from urllib.parse import urlsplit
 
 import websocket
 from fake_discord import API_HOST, GATEWAY_HOST, RESUME_HOST, Discord
-from fake_mojang import ASSETS_HOST, META_HOST, Mojang
+from fake_mojang import ASSETS_HOST, META_HOST, OLD_META_HOST, Mojang
 
 PROXY_PORT = 8443
 PASSWORD = "changeit"
-FAKE_HOSTS = (API_HOST, GATEWAY_HOST, RESUME_HOST, META_HOST, ASSETS_HOST)
+FAKE_HOSTS = (API_HOST, GATEWAY_HOST, RESUME_HOST, META_HOST, OLD_META_HOST, ASSETS_HOST)
 # Minecraft and the loaders ask these also without the mod
 TOLERATED_HOSTS = {"files.minecraftforge.net", "maven.neoforged.net"}
 

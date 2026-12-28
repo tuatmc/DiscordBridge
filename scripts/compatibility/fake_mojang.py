@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 META_HOST, ASSETS_HOST = "piston-meta.mojang.com", "resources.download.minecraft.net"
+# The descriptions of 1.7.10 to 1.8.9 name this host for the index
+OLD_META_HOST = "launchermeta.mojang.com"
 MANIFEST = "/mc/game/version_manifest_v2.json"
 
 
@@ -32,7 +34,7 @@ class Mojang:
 
     def answer(self, host, path):
         """Return the content of a file, or None."""
-        if host == META_HOST:
+        if host in (META_HOST, OLD_META_HOST):
             return self._meta.get(path)
         return self._object(path.rpartition("/")[2]) if path in self._object_paths else None
 
