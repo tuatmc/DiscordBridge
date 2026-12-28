@@ -51,7 +51,7 @@ class Discord:
     def __init__(self, mod_version, log):
         self._user_agent = f"DiscordBot (https://github.com/tuatmc/DiscordNotify, {mod_version})"
         self._log = log
-        self._nonces = set()
+        self._answers = {}
         self._unexpected = []
         self._numbers = itertools.count(1)
         self._events = queue.Queue()
@@ -62,7 +62,7 @@ class Discord:
 
     # What the check calls
 
-    def expect(self, message, seconds=20):
+    def expect(self, message, seconds=60):
         """Take one message that arrived, or wait for it. Return whether it came."""
         if not wait(lambda: message in self._unexpected, seconds):
             return False
@@ -108,11 +108,22 @@ class Discord:
         try:
             content = json.loads(body)
             self._check_request(headers, content)
-            self._unexpected.append(read_message(content))
+            return 200, self._create_once(content)
         except (ValueError, KeyError) as error:
             self.problems.append(f"Discord got a wrong request: {error!r} in {body.decode(errors='replace')}")
             return 400, {"message": "400: Bad Request", "code": 0}
-        return 200, {"id": str(next(self._numbers)), "channel_id": CHANNEL_ID}
+
+    def _create_once(self, content):
+        """The mod sends a message again if it got no answer in time. Discord knows it by its nonce."""
+        first, answer = self._answers.setdefault(
+            content["nonce"], (content, {"id": str(next(self._numbers)), "channel_id": CHANNEL_ID}))
+        if first is content:
+            self._unexpected.append(read_message(content))
+        elif first != content:
+            raise ValueError("the nonce of another message")
+        else:
+            self._log("Discord: the message is known already")
+        return answer
 
     def _check_request(self, headers, content):
         expected = {"Authorization": f"Bot {TOKEN}", "User-Agent": self._user_agent, "Content-Type": "application/json"}
@@ -122,9 +133,8 @@ class Discord:
         if content["allowed_mentions"] != {"parse": []}:
             raise ValueError("mentions are allowed")
         nonce = content["nonce"]
-        if content["enforce_nonce"] is not True or not re.fullmatch(r".{1,25}", nonce) or nonce in self._nonces:
+        if content["enforce_nonce"] is not True or not re.fullmatch(r".{1,25}", nonce):
             raise ValueError("wrong nonce")
-        self._nonces.add(nonce)
 
     # Gateway
 
