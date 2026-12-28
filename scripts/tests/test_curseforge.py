@@ -347,8 +347,30 @@ class Record(Repository):
         self.assertEqual(record.SUPERSEDED, self.upload(self.FIRST, "1.0.9"))
 
     def test_without_the_record_nothing_is_sent(self):
-        with mock.patch.object(files, "request", side_effect=subprocess.CalledProcessError(1, "gh")):
-            self.assertRaises(subprocess.CalledProcessError, self.upload, self.FIRST)
+        with mock.patch.object(files, "request", side_effect=subprocess.CalledProcessError(1, "gh")), \
+                self.assertRaisesRegex(SystemExit, "is not sent, .*Re-run failed jobs"):
+            self.upload(self.FIRST)
+
+    def test_a_write_whose_answer_was_lost_can_be_repeated(self):
+        self.upload(self.FIRST)
+        stored = dict(self.entries)
+
+        def twice(action, *arguments):
+            action(*arguments)
+            return action(*arguments)
+        with mock.patch.object(files, "retried", twice):
+            self.assertEqual(record.SEND, self.upload(self.FIRST, "1.0.1", end="refused"))
+        self.assertEqual(stored, self.entries)
+
+    def test_an_entry_that_changes_before_the_claim_is_written_is_kept(self):
+        entry = {"version": "1.0.0", "file": 9}
+
+        def after_a_conflict(action, *arguments):
+            self.entries["Forge/26.4"] = entry
+            return action(*arguments)
+        with mock.patch.object(files, "retried", after_a_conflict):
+            self.assertEqual(record.STORED, self.upload(self.FIRST))
+        self.assertEqual(entry, self.entries["Forge/26.4"])
 
 
 class Server(unittest.TestCase):

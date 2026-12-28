@@ -43,9 +43,12 @@ def read_once(name):
 
 def write_once(directory, change, message, name):
     entries, sha = read_once(name)
-    entries[directory] = change(entries.get(directory))
-    if entries[directory] is None:
-        del entries[directory]
+    old = entries.pop(directory, None)
+    new = change(old)
+    if new == old:
+        return
+    if new is not None:
+        entries[directory] = new
     content = base64.b64encode(text(entries).encode()).decode()
     body = {"branch": BRANCH, "message": message, "content": content, "sha": sha}
     request(name, "-X", "PUT", "--input", "-", body=json.dumps(body))
