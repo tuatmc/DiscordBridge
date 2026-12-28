@@ -5,7 +5,7 @@ import json
 import pathlib
 import sys
 
-from modules import ModuleError
+from modules import ModuleError, use_utf8_output
 from release_plan import ReleaseError, make_plan, mod_version, plan_from_json, plan_json, read_release
 from release_text import notes, status
 
@@ -51,6 +51,7 @@ def parse_arguments():
 
 
 def main():
+    use_utf8_output()
     arguments = parse_arguments()
     try:
         print(arguments.output(arguments))

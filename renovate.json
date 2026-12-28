@@ -43,20 +43,6 @@
       "datasourceTemplate": "maven",
       "registryUrlTemplate": "https://maven.fabricmc.net/",
       "versioningTemplate": "semver"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^gradle/libs\\.versions\\.toml$/"],
-      "matchStrings": ["\\npalantir-java-format = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "com.palantir.javaformat:palantir-java-format",
-      "datasourceTemplate": "maven"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^gradle/libs\\.versions\\.toml$/"],
-      "matchStrings": ["\\ncheckstyle = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "com.puppycrawl.tools:checkstyle",
-      "datasourceTemplate": "maven"
     }
   ],
   "packageRules": [

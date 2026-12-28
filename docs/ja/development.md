@@ -32,6 +32,8 @@ mise run test
 
 - Windowsは`gradlew.bat`を使う
 - `mise run`のタスクは, 内部で`gradlew`を呼ぶ
+- WindowsでもGitHub Actionsの`windows-latest`で, `gradlew.bat`のビルドとテスト, `mise run format`, `mise run build <ランタイム:バージョン>`, `scripts/`のPython (3.11以降) が動くことを確かめた. `mise run client`, `server`は確かめていない
+- Windowsは`python3`が無いことがあるので, `python`で動かす
 
 ## ディレクトリ
 
@@ -262,7 +264,8 @@ botのPRは,通れば`auto`がsquashでマージし,落ちればPRにコメン�
 
 - 人が足したか直した (`--amend`も含む) コミットがあるPR,250件を超えるコミットがあるPR,条件に合わないPRは自動ではマージせず,レビューが要るとコメントする
 - `dev` → `main`のPRが開いている間は`dev`へマージせず,コメントする. そのPRが入った後にレビュー担当がマージする. 開いている間に`auto`が`dev`を進めると,そのPRのテストが承認待ちになるため
-- `.github/workflows/`を変えるPRは,`GITHUB_TOKEN`ではマージを断られることがある. 断られたらコメントするので,レビュー担当がマージする
+- `.github/workflows/`を変えるPRも,`GITHUB_TOKEN`でマージできる (#132 で確かめた). 断られたらコメントするので,レビュー担当がマージする
+- `GITHUB_TOKEN`は`.github/workflows/`を変えるコミットをpushできない. botが作るコミット (`minecraft.yml`) ではworkflowを変えない
 - `GITHUB_TOKEN`でのマージではpushのworkflowが動かないので,`release.yml`は`auto`が動かす
 
 ### Renovate
@@ -280,10 +283,11 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 
 - 向き先は`baseBranchPatterns`の2つ. `matchBaseBranches`で,`main`ではローダーの4つ (Forge,NeoForge,Fabric Loader,Fabric API) のほかを,`dev`ではその4つを止める. ローダーを足すときは両方の行を直す
 - Fabric API,Forge,NeoForgeは,同じMinecraftのバージョンの中だけで上げる. Fabric Loaderは全モジュールが同じ値に上がる. NeoForgeは今がベータのときだけ,ベータも候補にする
+- Gradleのマネージャーは,`gradle/libs.versions.toml`の`[versions]`のうち`[libraries]`と`[plugins]`から`version.ref`で参照されるものを拾う. `palantir-java-format`は整形の設定が`[versions]`だけを読むので,拾わせるために`[libraries]`にも宣言を置く. 消すとRenovateが更新しなくなる
 - `.min`の行 (利用者に求める最低のバージョン) は上げない. 最低のバージョンでCIが落ちたときだけ人が上げる
 - 上げないもの: gsonとslf4j (Minecraft 1.21.1が同梱するバージョンに合わせている),`mise.toml`のJDK
 - tools,Gradle,GitHub Actionsは,メジャーバージョンが上がる更新が`renovate/dev-major-tools`のように別のPRになる. ローダーは分けない
-- PRのマージはテストの`auto`が行う. 落ちたときは,ローダーは[botのPRの直し](#botのprの直し),道具は同じブランチで直してレビュー担当がマージする. GitHub Actionsの更新は`.github/workflows/`を変えるので,`GITHUB_TOKEN`ではマージを断られることがある. 断られたら`auto`がコメントするので,レビュー担当が`dev`へマージする
+- PRのマージはテストの`auto`が行う. 落ちたときは,ローダーは[botのPRの直し](#botのprの直し),道具は同じブランチで直してレビュー担当がマージする. GitHub Actionsの更新も`auto`がマージする. `GITHUB_TOKEN`に断られたら`auto`がコメントするので,レビュー担当が`dev`へマージする
 - 設定を変えたら`npx --yes --package renovate -- renovate-config-validator --strict`で確かめる
 
 ### 新しいMinecraftのバージョン
@@ -304,12 +308,13 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 | 状態 | 動き |
 | --- | --- |
 | `version`が公開済みの一番大きいタグより小さい | 失敗する |
-| `v<version>`のリリースが無い (Modのバージョンを上げた) | 新しく作り,全てのjarを載せてlatestにする. 前のバージョンのリリースはそのまま残り,もう更新しない |
+| `v<version>`のリリースが無い (Modのバージョンを上げた) | 新しく作り,全てのjarを載せる. 1.0.0以降はlatestにする. 前のバージョンのリリースはそのまま残り,もう更新しない |
 | ある | 作り直すjarを置き換え,要らないjarを消し,本文を書き直す. タグは最初の公開のまま動かさない |
 
 - 作り直すのは,本文の最後の行の「jarを作ったコミット」からの差を[テスト](#テスト)の表の「Releaseのjar」で合わせたモジュールと,リリースにjarが1つでないモジュール. そのコミットが読めないか,`main`の祖先でなければ全て
   - モジュールのjarは,前置き`discordbridge-<Modのバージョン>-<ローダー>-<Minecraft>-`で見分ける. 名前の残りは`gradle/mod.gradle.kts`だけが決める
-  - 作り直すものも消すものも無ければ,何もしない (docsだけの変更など)
+  - 作り直すものも消すものも無く,Pre-releaseの印も合っていれば,何もしない (docsだけの変更など)
+- 1.0.0より前のバージョンは開発版. リリースにPre-releaseの印を付け (latestにはならない),本文に開発中と書く. 1.0.0以降は印を外す. Discord Inc. と関係が無いことは常に本文に書く
 - 要らないjar (消したモジュール,古いローダー,古い名前のもの) と,前の実行の残り (`next-`で始まるもの,アップロードの途中のもの) は消す
 - 同じ名前のjarは,`next-<名前>`で上げてから古いものを消し,名前を変える. jarが無いのは入れ替える間だけ
 - ビルドと起動の確認は,作り直すモジュールだけ行う
@@ -328,7 +333,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 - 落ちたら,直して次のマージを待つか,`gh workflow run release.yml --ref main`. 本文が前のままなので,同じものを作り直す
 - `main`が先に進んでいたら何もしない. 後の実行が引き継ぐ. 同時には1つずつ動く
 - 新しく作るときは,同じタグのdraftを作り直す. 人が作ったものでも消える
-- 手元では`python3 scripts/release.py status` (と`plan`) で計画を見られる. `gh`で今のリリースを読む. `--release <ファイル>`で,`gh release view --json tagName,isDraft,body,assets`の結果を書き換えたものを渡せる. テストは`python3 -m unittest discover -s scripts` (`check`でも動く)
+- 手元では`python3 scripts/release.py status` (と`plan`) で計画を見られる. `gh`で今のリリースを読む. `--release <ファイル>`で,`gh release view --json tagName,isDraft,isPrerelease,body,assets`の結果を書き換えたものを渡せる. テストは`python3 -m unittest discover -s scripts` (`check`でも動く)
 
 ## ライセンス
 

@@ -11,7 +11,7 @@ import tempfile
 import time
 from typing import NamedTuple
 
-from modules import ROOT, Module, ModuleError, all_modules, read_properties
+from modules import ROOT, Module, ModuleError, all_modules, read_properties, use_utf8_output
 from server_install import Loader, install, write_settings
 from server_log import check_log
 from server_process import WINDOWS, CheckFailed, Console, running, wait_for_exit
@@ -63,12 +63,16 @@ def find_module(name):
     raise CheckFailed(f"知らないモジュール: {name!r} (例: Fabric:26.3)")
 
 
-def find_jar(module):
+def find_jar(module, libs=ROOT / "build" / "libs"):
+    """jar名の残りの規則はGradleだけが決めるので, 当たったjarのうち一番新しいものを使う."""
     pattern = f"discordbridge-*-{module.runtime.lower()}-{module.minecraft}-*.jar"
-    jars = list((ROOT / "build" / "libs").glob(pattern))
-    if len(jars) != 1:
-        raise CheckFailed(f"build/libs/{pattern} が{len(jars)}個ある. --jar で指定する")
-    return jars[0]
+    jars = list(libs.glob(pattern))
+    if not jars:
+        raise CheckFailed(f"build/libs/{pattern} が無い. 先にビルドするか --jar で指定する")
+    newest = max(jars, key=lambda jar: jar.stat().st_mtime_ns)
+    if len(jars) > 1:
+        print(f"jarが{len(jars)}個ある. 一番新しい {newest.name} を使う", flush=True)
+    return newest
 
 
 def existing_jar(path):
@@ -167,6 +171,7 @@ def interrupt(*_):
 
 
 def main():
+    use_utf8_output()
     args = parse_arguments()
     if not args.accept_eula:
         sys.exit(f"エラー: MinecraftのEULA ({EULA}) に同意して --accept-eula を付ける")

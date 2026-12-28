@@ -12,7 +12,7 @@ import tempfile
 from typing import NamedTuple
 from xml.etree import ElementTree
 
-from modules import ROOT, Module, ModuleError, all_modules
+from modules import ROOT, Module, ModuleError, all_modules, use_utf8_output
 
 MOJANG = "https://piston-meta.mojang.com"
 FABRIC_LOADER = "https://meta.fabricmc.net/v2/versions/loader"
@@ -210,6 +210,7 @@ def parse_arguments():
 
 
 def main():
+    use_utf8_output()
     arguments = parse_arguments()
     if arguments.release_pattern:
         print(RELEASE.pattern)
