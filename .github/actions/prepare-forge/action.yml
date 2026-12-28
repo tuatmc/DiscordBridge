@@ -1,0 +1,44 @@
+name: Prepare Forge
+description: Restore the decompiled and recompiled Minecraft that the jar is built with, or create it
+inputs:
+  minecraft:
+    description: Oldest Minecraft version of the module
+    required: true
+runs:
+  using: composite
+  steps:
+    # Use only what decides the versions of the build, so that new loaders do not create new caches
+    - id: key
+      run: |
+        declared=$(sed -nE 's/^(minecraft|loader)Range=.([^],)]*).*/\1=\2/p; /^oldestBuildable/p; /^mappings=/p' "Forge/$MINECRAFT/gradle.properties" | sha256sum)
+        forge_gradle=$(sed -n 's/^forge-gradle = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+        echo "key=forge-$MINECRAFT-${declared:0:16}-$forge_gradle" >> "$GITHUB_OUTPUT"
+      shell: bash
+      env:
+        MINECRAFT: ${{ inputs.minecraft }}
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/minecraftforge/forgegradle/mavenizer/caches/*
+          !~/.gradle/caches/minecraftforge/forgegradle/mavenizer/caches/*jdk*
+        key: ${{ steps.key.outputs.key }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      run: ./.github/scripts/retry-download.sh ./gradlew ":Forge:$MINECRAFT:help"
+      shell: bash
+      env:
+        MINECRAFT: ${{ inputs.minecraft }}
+    # ForgeGradle keeps a download that broke off, and Forge starts with it without an error. 1 means an empty jar
+    - if: steps.cache.outputs.cache-hit != 'true'
+      run: |
+        find ~/.gradle/caches/minecraftforge/forgegradle/mavenizer/caches/{maven,minecraft_tasks} -name '*.jar' -print0 |
+          xargs -0 -n 1 -P 4 sh -c 'unzip -tqq "$0" 2> /dev/null || [ $? -eq 1 ] || { echo "Broken: $0"; exit 1; }'
+      shell: bash
+    # Others cannot read the cache of a pull request, and it would push those of main out of the limit
+    - if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/minecraftforge/forgegradle/mavenizer/caches/*
+          !~/.gradle/caches/minecraftforge/forgegradle/mavenizer/caches/*jdk*
+        key: ${{ steps.key.outputs.key }}

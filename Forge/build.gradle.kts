@@ -2,14 +2,10 @@ import net.minecraftforge.gradle.ForgeGradleExtension
 import net.minecraftforge.gradle.MinecraftExtensionForProject
 import net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.ToolsExtension
 
-plugins {
-    alias(libs.plugins.forge.gradle) apply false
-}
-
 subprojects {
     apply(plugin = "java")
     apply(plugin = "net.minecraftforge.gradle")
-    apply(from = rootProject.file("gradle/mod.gradle.kts"))
+    apply(from = rootProject.file("gradle/old-mod.gradle.kts"))
 
     val main = the<SourceSetContainer>().named("main")
     val minecraft = the<MinecraftExtensionForProject>()
@@ -43,7 +39,7 @@ subprojects {
         "implementation"(minecraft.dependency("net.minecraftforge:forge:${property("forge")}"))
     }
 
-    // 開発環境のFMLはModが1つのディレクトリに揃っていないと読み込めない
+    // FML in development can only load a mod that is in one directory
     val processResources = tasks.named<ProcessResources>("processResources") {
         from(tasks.named<JavaCompile>("compileJava").flatMap { it.destinationDirectory })
     }
