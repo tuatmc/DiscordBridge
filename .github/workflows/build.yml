@@ -1,51 +1,92 @@
-name: build
+name: Build
+
 on:
   workflow_call:
     inputs:
-      modules:
-        description: モジュール名のJSONの配列
+      ref:
+        description: Commit to build instead of the one that triggered the workflow
         type: string
-        required: true
+      modules:
+        description: Modules to build, in the form that scripts/minecraft/changed.py prints. All modules if omitted
+        type: string
+
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  module:
-    name: ${{ matrix.module }}
-    strategy:
-      fail-fast: false
-      matrix:
-        module: ${{ fromJSON(inputs.modules) }}
+  modules:
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    env:
-      MODULE: ${{ matrix.module }}
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.list.outputs.modules }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - id: list
+        env:
+          MODULES: ${{ inputs.modules }}
+        run: |
+          modules=${MODULES:-$(./scripts/minecraft/changed.py --all)}
+          echo "modules=$modules" | tee -a "$GITHUB_OUTPUT"
+
+  core:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          distribution: temurin
-          java-version: |
-            21
-            25
-      - run: |
-          echo "JDK21=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          echo "ARTIFACT=${MODULE/:/-}" >> "$GITHUB_ENV"
-      - run: ./gradlew --no-daemon --console=plain ":$MODULE:build"
-      - run: python3 scripts/server_check.py "$MODULE" --accept-eula
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - id: gradle
+        uses: ./.github/actions/setup-gradle
+      # A daemon could still write into the files that the next step saves
+      - run: ./gradlew --no-daemon -p core check
+      - if: steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches
+          key: ${{ steps.gradle.outputs.cache-key }}
+
+  jar:
+    needs: modules
+    if: needs.modules.outputs.modules != '[]'
+    name: ${{ matrix.runtime }}:${{ matrix.minecraft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.modules.outputs.modules) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      RUNTIME: ${{ matrix.runtime }}
+      MINECRAFT: ${{ matrix.minecraft }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gradle
+      - if: matrix.runtime == 'Forge'
+        uses: ./.github/actions/prepare-forge
+        with:
+          minecraft: ${{ matrix.minecraft }}
+      - name: Build with the oldest versions
+        run: ./.github/scripts/retry-download.sh ./gradlew ":$RUNTIME:$MINECRAFT:build"
+      # With core/java8, the names are changed after compiling, so this builds the jar too
+      - name: Compile with the newest versions
+        run: |
+          if grep -qx core=java8 "$RUNTIME/$MINECRAFT/gradle.properties"; then TASK=assemble; fi
+          ./.github/scripts/retry-download.sh ./gradlew ":$RUNTIME:$MINECRAFT:${TASK:-classes}" -Pend=newest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: jar-${{ env.ARTIFACT }}
-          path: build/libs/discordnotify-*.jar
+          name: jar-${{ matrix.runtime }}-${{ matrix.minecraft }}
+          path: ${{ matrix.runtime }}/${{ matrix.minecraft }}/build/libs/*.jar
           if-no-files-found: error
-          retention-days: 3
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: failure-${{ env.ARTIFACT }}
-          path: |
-            build/server-check/
-            */*/build/reports/
-          if-no-files-found: ignore
-          retention-days: 7
+          overwrite: true
+          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 1 }}

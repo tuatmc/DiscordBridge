@@ -1,0 +1,33 @@
+name: Set up Gradle
+description: Install the JDKs and restore the Gradle files that every module needs
+outputs:
+  cache-key:
+    description: Key of the shared Gradle files
+    value: ${{ steps.cache.outputs.cache-primary-key }}
+  cache-hit:
+    description: Whether the shared Gradle files were restored
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    # The last version becomes JAVA_HOME
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: |
+          8
+          16
+          17
+          21
+          25
+    - run: |
+        for version in 8 16 17 21; do
+          home=JAVA_HOME_${version}_X64
+          echo "JDK$version=${!home}" >> "$GITHUB_ENV"
+        done
+      shell: bash
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.gradle/caches
+        key: gradle-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}

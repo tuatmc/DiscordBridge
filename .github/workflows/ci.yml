@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to check
+        type: string
+        required: true
+      modules:
+        description: Modules to build, in the form that scripts/minecraft/changed.py prints
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/setup-gradle
+      - run: ./gradlew :spotlessCheck :lint
+      - run: python3 -m unittest discover -s scripts/tests
+
+  # A PR builds only the modules it can change
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.list.outputs.modules }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # Compare the PR merge commit with its first parent (the base), so changes of main merged into the PR do not count
+      - id: list
+        run: |
+          modules=$(./scripts/minecraft/changed.py HEAD^1 HEAD)
+          echo "modules=$modules" | tee -a "$GITHUB_OUTPUT"
+      - if: github.base_ref == 'main'
+        name: Show the jars that change without a new version
+        run: |
+          modules=$(./scripts/minecraft/changed.py --unraised HEAD^1 HEAD)
+          for module in $modules; do
+            echo "::notice file=$module/gradle.properties::The jar of $module can change, but its version stays. Raise the version if the mod changed."
+          done
+
+  build:
+    needs: changes
+    # Also build when changes does not run (called from another workflow)
+    if: ${{ !cancelled() && needs.changes.result != 'failure' }}
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ inputs.ref }}
+      modules: ${{ inputs.modules || needs.changes.outputs.modules }}
+
+  # Temporary: the modules of Forge and NeoForge that do not declare ranges yet
+  old:
+    name: old ${{ matrix.runtime }}:${{ matrix.minecraft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [Forge, NeoForge]
+        minecraft: ["1.21.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      MODULE: ${{ matrix.runtime }}:${{ matrix.minecraft }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gradle
+      - run: python3 -m unittest discover -s scripts
+      - run: ./.github/scripts/retry-download.sh ./gradlew ":$MODULE:build"
+      - run: python3 scripts/server_check.py "$MODULE" --accept-eula

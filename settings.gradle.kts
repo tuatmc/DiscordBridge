@@ -1,19 +1,18 @@
 pluginManagement {
     repositories {
-        exclusiveContent {
-            forRepository { maven("https://maven.fabricmc.net/") }
-            filter { includeGroupAndSubgroups("net.fabricmc") }
-        }
-        gradlePluginPortal()
+        // The portal redirects what it does not have to Maven Central
+        gradlePluginPortal { content { excludeGroupByRegex("net\\.fabricmc(\\..*)?") } }
+        maven("https://maven.fabricmc.net/")
+        maven("https://maven.minecraftforge.net/")
     }
 }
 
 rootProject.name = "DiscordNotify"
 
-include("core:java8", "core:java21")
+include(":core:java8", ":core:java21")
 
 for (runtime in listOf("Fabric", "Forge", "NeoForge")) {
-    rootDir.resolve(runtime)
-        .listFiles { directory -> directory.resolve("gradle.properties").isFile }
-        ?.forEach { include("$runtime:${it.name}") }
+    rootDir.resolve(runtime).listFiles { file -> file.resolve("gradle.properties").isFile }!!.sorted().forEach {
+        include(":$runtime:${it.name}")
+    }
 }

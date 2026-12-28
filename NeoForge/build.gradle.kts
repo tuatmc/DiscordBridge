@@ -1,12 +1,8 @@
 import net.neoforged.moddevgradle.dsl.NeoForgeExtension
 
-plugins {
-    alias(libs.plugins.neoforge.moddev) apply false
-}
-
 subprojects {
     apply(plugin = "net.neoforged.moddev")
-    apply(from = rootProject.file("gradle/mod.gradle.kts"))
+    apply(from = rootProject.file("gradle/old-mod.gradle.kts"))
 
     val main = the<SourceSetContainer>().named("main")
 
