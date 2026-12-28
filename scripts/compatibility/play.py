@@ -74,6 +74,8 @@ class Play:
             steps.append(self.earn_achievement_by_playing)
         if self.dialect.has_advancements:
             steps.append(self.earn_advancement)
+        if not self.dialect.has_achievements:
+            steps.append(self.earn_silent_advancement)
         return steps
 
     def end(self):
@@ -188,6 +190,12 @@ class Play:
         for _ in range(2):
             self.server.enter(command)
         self._expect_advancement(title)
+
+    def earn_silent_advancement(self):
+        """The game does not announce it, so Discord may not get it. A message is reported at the end."""
+        self.server.enter(f"advancement grant {PLAYER} only minecraft:story/root")
+        granted = rf"Granted the .*advancement .*(\[Minecraft\]|story/root).* to {PLAYER}"
+        require(self.server.finds(granted, 20), "The advancement was not granted")
 
     def _expect_advancement(self, title):
         self._expect(self._of_player(f"{PLAYER} has made the advancement [{title}]!"))

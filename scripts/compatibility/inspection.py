@@ -10,7 +10,7 @@ from settings import MOD_CONFIG
 # The check itself drops the connection, and leaves out items of the config
 EXPECTED_WARNING = (r"/WARN\].*(Disconnected from Discord \(code 4000\)\. Reconnecting in \d+ s"
                     r"|Correcting \S+/discordnotify-server\.toml\. Its previous content is in )")
-NOTIFICATIONS = ("player_join", "player_leave", "chat", "advancement", "death", "server_start", "server_stop", "botreload")
+DEFAULT_CONFIG = Path(__file__).with_name("default_config.toml")
 CONFIGURED_LANGUAGE = "ja-JP"
 
 
@@ -29,20 +29,22 @@ def token_problems(server: Path, results: Path):
 def config_problems(server: Path):
     """Return what is wrong in the config file, which the mod completed and changed."""
     try:
-        config = tomllib.loads((server / MOD_CONFIG).read_text())
-        values = _values(config)
-    except (OSError, KeyError, tomllib.TOMLDecodeError) as error:
-        return [f"The config file is not complete: {error!r}"]
-    is_right = values == (CONFIGURED_LANGUAGE, TOKEN, CHANNEL_ID)
-    return [] if is_right else [f"The config file has wrong values: {values}"]
+        values = _values(tomllib.loads((server / MOD_CONFIG).read_text()))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        return [f"The config file cannot be read: {error!r}"]
+    expected = _expected_values()
+    return [f"The config file has a wrong value: {item} is {values.get(item)!r} instead of {expected.get(item)!r}"
+            for item in sorted(values.keys() | expected.keys()) if values.get(item) != expected.get(item)]
 
 
-def _values(config):
-    """Return the values that the check set. Raise a KeyError if any item is missing."""
-    minecraft, discord = config["minecraft"], config["discord"]
-    for table, items in ((minecraft, ("op_permission", "allow_player_setup_bot_token")), (discord, ("ignore_bot",)),
-                         (discord["chat"], ("enabled", "format")),
-                         *((minecraft[name], ("enabled", "json")) for name in NOTIFICATIONS)):
-        for item in items:
-            table[item]
-    return minecraft["language"], discord["bot_token"], discord["channel_id"]
+def _expected_values():
+    changed = {"minecraft.language": CONFIGURED_LANGUAGE, "discord.bot_token": TOKEN, "discord.channel_id": CHANNEL_ID}
+    return _values(tomllib.loads(DEFAULT_CONFIG.read_text())) | changed
+
+
+def _values(table, prefix=""):
+    """Return all values by their full names."""
+    values = {}
+    for name, value in table.items():
+        values |= _values(value, f"{prefix}{name}.") if isinstance(value, dict) else {f"{prefix}{name}": value}
+    return values

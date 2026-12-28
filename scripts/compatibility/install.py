@@ -31,7 +31,7 @@ FABRIC_INSTALLER_SHA256 = "2487a69dd6f9d9c2605265a7142d77c26ab62edc620e6bcf810d5
 LOST_LIBRARY = "org/ow2/asm/asm-all/5.1/asm-all-5.1.jar"
 MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
 # Forge for 1.7.10 lets a client without Forge wait for ever, and these other builds drop it, also without the mod
-NEEDS_FORGE_CLIENT = ("Forge-1.7.10-", "Forge-1.8-11.14.0.1296", "Forge-1.20.6-50.0.0", "Forge-1.21.6-56.0.0")
+NEEDS_FORGE_CLIENT = ("Forge-1.7.10-", "Forge-1.20.6-50.0.0", "Forge-1.21.6-56.0.0")
 
 
 @dataclass(frozen=True)
