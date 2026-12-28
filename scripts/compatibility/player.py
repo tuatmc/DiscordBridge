@@ -13,7 +13,7 @@ from waiting import wait
 # The field for typing darkens the first of these areas, but not the one above it
 CHAT_FIELD, ABOVE_CHAT_FIELD = (10, HEIGHT - 26, 200, HEIGHT - 6), (10, HEIGHT - 56, 200, HEIGHT - 34)
 # Opens the list of servers in the title screen, and after a lost connection
-LIST_BUTTON = (427, 280)
+LIST_BUTTON = (427, 300)
 # Forge for 1.7.10 has it lower
 FIRST_SERVER = ((308, 118), (308, 160))
 JOIN_BUTTON = (218, 395)
@@ -60,13 +60,17 @@ class Player:
 
     def sees(self, pattern, seconds=20):
         """Wait until the chat shows the pattern after what the player said last."""
-        return wait(lambda: re.search(rf"\[CHAT\].*{pattern}", self._client.text()[self._spoke_at:]), seconds,
+        return wait(lambda: re.search(rf"\[CHAT\].*{pattern}", self._game_log()[self._spoke_at:]), seconds,
                     self.is_running)
+
+    def _game_log(self):
+        """Not the output, because the launcher takes a name like <Alice> for XML with some loaders."""
+        return (Path(self._game["client"]) / "logs/latest.log").read_text(errors="replace")
 
     def says(self, text):
         """Type into the chat."""
         require(wait(self._opens_chat, 60, self.is_running), "The chat of the client did not open")
-        self._spoke_at = len(self._client.text())
+        self._spoke_at = len(self._game_log())
         self.screen.type(text)
         self.screen.press(ENTER)
         require(wait(lambda: not self._has_open_chat(), 20, self.is_running), "The chat of the client did not close")

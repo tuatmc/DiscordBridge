@@ -20,7 +20,7 @@ PROXY_PORT = 8443
 PASSWORD = "changeit"
 FAKE_HOSTS = (API_HOST, GATEWAY_HOST, RESUME_HOST, META_HOST, ASSETS_HOST)
 # Minecraft and the loaders ask these also without the mod
-TOLERATED_HOSTS = {"files.minecraftforge.net"}
+TOLERATED_HOSTS = {"files.minecraftforge.net", "maven.neoforged.net"}
 
 
 def prepare(directory: Path, java):

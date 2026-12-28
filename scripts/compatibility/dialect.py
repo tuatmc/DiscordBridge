@@ -39,6 +39,6 @@ class Dialect:
         return self._translations["achievement.openInventory"]
 
     def killed(self, player):
-        """Return the message for /kill. Newer versions have a text of its own for it."""
-        text = self._translations.get(GENERIC_KILL) or self._translations[PLAIN_KILL]
-        return text.replace("%1$s", player)
+        """Return the message for /kill. It has a text of its own since 1.20."""
+        key = GENERIC_KILL if self._version >= (1, 20) else PLAIN_KILL
+        return self._translations[key].replace("%1$s", player)
