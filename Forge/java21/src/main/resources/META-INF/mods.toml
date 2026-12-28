@@ -1,0 +1,27 @@
+modLoader = "javafml"
+loaderVersion = "[${loader},)"
+license = "MIT"
+
+[[mods]]
+modId = "discordnotify"
+version = "${version}"
+displayName = "DiscordNotify"
+authors = "sugawa"
+displayURL = "https://github.com/tuatmc/DiscordNotify"
+logoFile = "discordnotify.png"
+displayTest = "IGNORE_SERVER_VERSION"
+description = "Connects a Minecraft server with Discord."
+
+[[dependencies.discordnotify]]
+modId = "forge"
+mandatory = true
+versionRange = "${forge}"
+ordering = "NONE"
+side = "SERVER"
+
+[[dependencies.discordnotify]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "SERVER"
