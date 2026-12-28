@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -28,10 +29,11 @@ import modules
 import mojang
 import plan
 import prepare
+import record
 import send
 import targets
-from history import NOT_STORED, STORED, UNCLEAR, uploads_until
 from modules import Module
+from send import NOT_STORED, STORED, UNCLEAR
 from versions import raised_since
 
 TOKEN = "secret-token"
@@ -120,6 +122,8 @@ class EarlierRuns(Repository):
     def setUp(self):
         super().setUp()
         self.runs, self.jobs, self.pushes = [], {}, []
+        self.sent = {f"{runtime}/26.4": {"version": "9.0.0", "file": 7} for runtime in ("Fabric", "Forge")}
+        self.enterContext(mock.patch.object(record, "read", lambda: self.sent))
         self.enterContext(mock.patch.object(history, "request", self.answer))
         self.enterContext(mock.patch.object(history, "retried", lambda action, *arguments: action(*arguments)))
         for event, actor, attempt in OLD_RUNS:
@@ -175,6 +179,13 @@ class EarlierRuns(Repository):
         self.assertEqual((["Forge"], 0), self.uploads(self.push(plan="failure")))
         self.assertEqual((["Forge"], 0), self.uploads(self.push()))
         self.assertEqual(([], 0), self.uploads(self.push()))
+
+    def test_the_next_push_warns_of_jars_that_were_planned_but_not_stored(self):
+        self.sent = {"Fabric/26.4": {"version": "1.0.0", "file": 7}, "Forge/26.4": {"version": "1.0.0", "sent": "now"}}
+        self.assertEqual(([], 1), self.uploads(self.push()))
+        del self.sent["Forge/26.4"]
+        self.assertEqual(([], 1), self.uploads(self.push()))
+        self.assertEqual((["Forge"], 0), self.uploads(self.push("1.0.1")))
 
     def test_what_github_does_not_show_counts_as_uploaded_with_a_warning(self):
         jobs = self.jobs[self.first["id"]]
@@ -267,43 +278,77 @@ class Marks(unittest.TestCase):
         versions = [{"id": number, "gameVersionTypeID": group, "name": name} for number, group, name in found]
         fabric = self.upload("Fabric", minecraftRange="[1.20]")
         (result, ) = prepare.prepared([fabric], prepare.group_ids(types, versions))
-        self.assertEqual([9, 6, 4], result["metadata"]["gameVersions"])
+        self.assertEqual({
+            "changelog": "Text.", "changelogType": "text", "displayName": fabric["jar"], "gameVersions": [9, 6, 4],
+            "releaseType": "release", "relations": {"projects": [{"slug": "fabric-api", "type": "requiredDependency"}]},
+        }, result["metadata"])
         with self.assertRaisesRegex(SystemExit, r"1.20 \(minecraft\)"):
             prepare.prepared([fabric], prepare.group_ids(types, versions[1:]))
 
 
-class EarlierAttempts(unittest.TestCase):
+class Record(Repository):
+    """Which jar a run may send after what other runs did, with uploads.json in memory."""
 
-    def before(self, *attempts):
-        """Return the result for a jar after attempts: the result of the upload job, of its steps, and its runner."""
-        shown = [(number, *attempt) for number, attempt in enumerate(attempts, 1) if attempt]
-        return uploads_until(len(attempts), [
-            {"name": name, "run_attempt": number, "conclusion": conclusion, "status": "completed",
-             "steps": [{"name": step, "conclusion": result} for step, result in steps.items()],
-             "runner_id": runner[0] if runner else 0}
-            for number, conclusion, steps, *runner in shown for name in (history.PLAN_JOB, "Upload a.jar")])["a.jar"]
+    JAR = "discordnotify-26.4-{}-forge.jar"
+    FIRST = {"event": "push", "actor": {"login": "person"}, "created_at": "2026-12-01T00:00:00Z"}
+    BY_HAND = {**FIRST, "event": "workflow_dispatch"}
 
-    def steps(self, sent, refused):
-        return {"Send the jar": sent, "Fail if CurseForge refused the jar": refused}
+    def setUp(self):
+        super().setUp()
+        self.entries = {}
+        self.enterContext(mock.patch.object(files, "request", self.github))
+        self.enterContext(mock.patch.object(files, "retried", lambda action, *arguments: action(*arguments)))
+        self.declare("Forge", "1.0.0")
 
-    def test_a_jar_is_sent_again_only_if_it_surely_was_not_stored(self):
-        stored = ("success", self.steps("success", "skipped"))
-        refused = ("failure", self.steps("success", "failure"))
-        unclear = ("failure", self.steps("failure", "skipped"))
-        stopped_early = ("failure", self.steps("skipped", "skipped"))
-        never_started = ("cancelled", {})
-        lost_steps = ("cancelled", {}, 7)
-        lost_runner = ("failure", {})
-        no_setup = ("failure", {"Set up job": "failure"})
-        cancelled = ("cancelled", self.steps("cancelled", "skipped"))
-        cancelled_after_sending = ("cancelled", self.steps("success", "skipped"))
-        for attempts in ([refused], [stopped_early], [never_started], [no_setup]):
-            self.assertEqual(NOT_STORED, self.before(*attempts))
-        for attempts in ([unclear], [lost_steps], [lost_runner], [cancelled], [cancelled_after_sending],
-                         [unclear, stopped_early]):
-            self.assertEqual(UNCLEAR, self.before(*attempts))
-        self.assertEqual(STORED, self.before(refused, stored))
-        self.assertEqual(UNCLEAR, self.before(refused, None, stopped_early))
+    def github(self, path, *options, body=None):
+        self.assertTrue(path.startswith("uploads.json"))
+        if options:
+            self.entries = json.loads(base64.b64decode(json.loads(body)["content"]))
+        return {"sha": "abc", "content": base64.b64encode(json.dumps(self.entries).encode()).decode()}
+
+    def run_record(self, *arguments):
+        with mock.patch.object(sys, "argv", ["record.py", *arguments]):
+            record.main()
+
+    def upload(self, own, version="1.0.0", end="stored"):
+        """Return what the claim says, and end the upload if there is one: stored, refused or None for no end."""
+        self.declare("Forge", version)
+        with contextlib.redirect_stderr(io.StringIO()):
+            result = record.claim(files.module_of(self.JAR.format(version)), own)
+        if result == record.SEND and end:
+            self.run_record(end, self.JAR.format(version), *(["7"] if end == "stored" else []))
+        return result
+
+    def later(self, own):
+        return {**own, "created_at": "2999-01-01T00:00:00Z"}
+
+    def test_a_re_run_does_not_send_what_a_run_by_hand_stored(self):
+        self.assertEqual([record.SEND, record.STORED, record.STORED],
+                         [self.upload(own) for own in (self.BY_HAND, self.FIRST, self.later(self.BY_HAND))])
+
+    def test_a_refused_jar_is_sent_by_any_later_run(self):
+        self.assertEqual([record.SEND] * 3, [self.upload(self.FIRST, end="refused") for _ in range(3)])
+        self.assertEqual({}, self.entries)
+
+    def test_an_unclear_jar_is_only_sent_by_a_later_start_by_hand(self):
+        self.assertEqual(record.SEND, self.upload(self.FIRST, end=None))
+        for own in (self.FIRST, self.later(self.FIRST), self.BY_HAND):
+            self.assertEqual(record.UNCLEAR, self.upload(own))
+        with self.assertRaisesRegex(SystemExit, self.JAR.format("1.0.0")):
+            record.stop_if_unclear({self.JAR.format("1.0.0")})
+        self.assertEqual(record.SEND, self.upload(self.later(self.BY_HAND), end="refused"))
+        self.assertEqual(record.UNCLEAR, self.upload(self.FIRST))
+        self.assertEqual(record.SEND, self.upload(self.later(self.BY_HAND)))
+        record.stop_if_unclear({self.JAR.format("1.0.0")})
+
+    def test_a_re_run_of_an_old_run_does_not_send_an_older_version(self):
+        self.upload(self.FIRST, "1.0.9", end="refused")
+        self.assertEqual(record.SEND, self.upload(self.later(self.FIRST), "1.0.10"))
+        self.assertEqual(record.SUPERSEDED, self.upload(self.FIRST, "1.0.9"))
+
+    def test_without_the_record_nothing_is_sent(self):
+        with mock.patch.object(files, "request", side_effect=subprocess.CalledProcessError(1, "gh")):
+            self.assertRaises(subprocess.CalledProcessError, self.upload, self.FIRST)
 
 
 class Server(unittest.TestCase):
@@ -342,6 +387,17 @@ class Server(unittest.TestCase):
 
 class Settings(unittest.TestCase):
 
+    def test_a_missing_jar_stops(self):
+        with tempfile.TemporaryDirectory() as directory, self.assertRaisesRegex(SystemExit, "a.jar"):
+            prepare.check_jars([{"jar": "a.jar"}], Path(directory))
+
+    def test_a_jar_that_is_not_sent_without_the_settings_is_not_unclear(self):
+        with mock.patch.dict(os.environ, {"CURSEFORGE_TOKEN": "", "CURSEFORGE_PROJECT_ID": ""}), \
+                mock.patch.object(sys, "argv", ["send.py", "a.jar"]), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()) as output:
+            send.main()
+        self.assertEqual("result=not stored\n", output.getvalue())
+
     def test_everything_that_is_missing_is_named_at_once_without_the_token(self):
         for token, names in (("", ["CURSEFORGE_TOKEN", "CURSEFORGE_PROJECT_ID"]), (TOKEN, ["CURSEFORGE_PROJECT_ID"])):
             with mock.patch.dict(os.environ, {"CURSEFORGE_TOKEN": token, "CURSEFORGE_PROJECT_ID": ""}), \
@@ -367,6 +423,11 @@ class Answers(Server):
         self.assertEqual(("/api/projects/42/upload-file", TOKEN), (path, headers["X-Api-Token"]))
         self.assertIn(b'name="metadata"\r\nContent-Type: application/json\r\n\r\n{"changelog": "\\u00c4"}\r\n', body)
         self.assertIn(b'name="file"; filename="a.jar"\r\nContent-Type: application/java-archive\r\n\r\n\r\nPK\r\n', body)
+
+    def test_a_server_that_does_not_answer_is_given_up_long_before_the_time_limit_of_the_step(self):
+        self.assertLessEqual(2 * 3 * api.connect_to_read().timeout + 4 * 20, 7 * 60)
+        with socket.create_server(("127.0.0.1", 0)) as silent, self.assertRaises(TimeoutError):
+            api.get(TOKEN, "/", lambda: HTTPConnection(*silent.getsockname(), timeout=0.1))
 
     def test_a_refused_jar_is_not_sent_again_and_the_token_is_not_shown(self):
         result, message = self.send((403, f'{{"errorCode": 3, "errorMessage": "Token provided: {TOKEN}"}}'))

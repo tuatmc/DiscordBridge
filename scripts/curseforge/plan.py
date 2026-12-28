@@ -14,9 +14,10 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path += [str(SCRIPTS / "minecraft"), str(SCRIPTS / "compatibility")]
+import record
 from changed import git
 from history import base_commit, is_by_hand, own_run
-from modules import RUNTIMES, named, parse
+from modules import RUNTIMES, modules, named, parse
 from notice import BY_HAND, warn
 from targets import supported
 from versions import raised_since, versions_until
@@ -40,7 +41,19 @@ def release(own, listed):
         return by_hand(listed, commit)
     if not is_certain and versions_until(commit):
         warn(f"GitHub does not show whether the jars up to {commit} were uploaded, so they count as uploaded. {BY_HAND}")
-    return automatic(commit)
+    found = automatic(commit)
+    warn_of_missing(found)
+    return found
+
+
+def warn_of_missing(found):
+    """Name what an earlier run planned but did not upload. That run may have ended without a message."""
+    entries = record.read()
+    missing = [module for module in modules()
+               if module not in found and not record.is_stored(module, entries.get(module.directory))]
+    if missing:
+        warn(f"Planned by an earlier run, but not recorded as stored: {targets_of(missing)}. This run does not upload "
+             f"them. Re-run the failed jobs of that run. {BY_HAND}")
 
 
 def automatic(commit):

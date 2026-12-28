@@ -17,10 +17,9 @@ import plan
 import prepare
 from changed import ONLY_CHECKS, changed_files, git, is_unraised
 from download import DOWNLOAD_ERRORS
-from history import STORED
 from modules import modules, parse
 from mojang import release_time
-from send import send_for_id
+from send import STORED, send_for_id
 from versions import declared_at
 
 # A new Minecraft often needs newer tools. night-config is in the same file but also in jars, so a change of it is not

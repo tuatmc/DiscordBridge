@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 import sys
-from collections import defaultdict
 from itertools import count
 from pathlib import Path
 
@@ -12,21 +11,14 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / "minecraft"))
 from download import retried
 from notice import BY_HAND
 
-# These names are in release.yml, too
+# The name is in release.yml, too
 PLAN_JOB = "Plan the uploads"
-UPLOAD = "Upload "
-SEND_STEP = "Send the jar"
-REFUSED_STEP = "Fail if CurseForge refused the jar"
 
 # A run that planned its uploads is the only one that does them
 PLANNED = "planned"
 NOT_PLANNED = "ended without a plan"
 UNFINISHED = "not finished"
 UNKNOWN = "unknown"
-
-STORED = "stored"
-NOT_STORED = "not stored"
-UNCLEAR = "unclear"
 
 
 def request(path):
@@ -149,30 +141,3 @@ def state(run, run_jobs):
 def shows_attempts(attempts, run_jobs):
     """Does GitHub show the jobs of every attempt up to this one?"""
     return {job["run_attempt"] for job in run_jobs if job["name"] == PLAN_JOB} >= set(range(1, attempts + 1))
-
-
-def uploads_until(attempt, run_jobs):
-    """Return what the attempts up to this one did with each jar. Without the jobs of an attempt, it is not clear."""
-    found = {}
-    for job in run_jobs:
-        if job["name"].startswith(UPLOAD) and job["status"] == "completed" and job["run_attempt"] <= attempt:
-            found.setdefault(job["name"].removeprefix(UPLOAD), set()).add(result(job))
-    otherwise = NOT_STORED if shows_attempts(attempt, run_jobs) else UNCLEAR
-    return defaultdict(lambda: otherwise, {
-        jar: next((known for known in (STORED, UNCLEAR) if known in results), otherwise) for jar, results in found.items()})
-
-
-def result(job):
-    """Judge a finished upload job. If it stopped without a result of its steps, it can have sent the jar."""
-    if not job["steps"]:
-        never_started = job["conclusion"] in ("cancelled", "skipped") and not job["runner_id"]
-        return NOT_STORED if never_started else UNCLEAR
-    steps = {step["name"]: step["conclusion"] for step in job["steps"]}
-    if steps.get("Set up job") == "failure":
-        return NOT_STORED
-    match steps.get(SEND_STEP), steps.get(REFUSED_STEP):
-        case ("success", "skipped") if job["conclusion"] == "success":
-            return STORED
-        case ("skipped", _) | ("success", "failure"):
-            return NOT_STORED
-    return UNCLEAR

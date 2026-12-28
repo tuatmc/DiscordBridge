@@ -22,6 +22,11 @@ def connect():
     return HTTPSConnection(HOST, timeout=300)
 
 
+def connect_to_read():
+    """Give up early, because a job that reaches its time limit does not say what is wrong."""
+    return HTTPSConnection(HOST, timeout=30)
+
+
 def credentials():
     """Return the token and the project ID, or stop with what a person has to set. Never show the token."""
     token, project = (os.environ.get(name, "").strip() for name in ("CURSEFORGE_TOKEN", "CURSEFORGE_PROJECT_ID"))
@@ -33,6 +38,8 @@ def credentials():
         problems.append("The variable CURSEFORGE_PROJECT_ID is missing or not a number. Put the project ID from the "
                         f"overview of the project on CurseForge into {SETTINGS}.")
     if problems:
+        problems.insert(0, "Before adding what is missing, limit the environment curseforge to the branch main (Deployment "
+                        "branches and tags). If it did not exist, this run has created it, open to every branch.")
         sys.exit("\n".join(f"::error::{problem}" for problem in problems))
     return token, project
 
@@ -56,7 +63,7 @@ def request(token, method, path, body=None, headers=None, connect=connect):
         connection.close()
 
 
-def get(token, path, connect=connect):
+def get(token, path, connect=connect_to_read):
     """Read JSON. Stop if CurseForge does not accept the token."""
     status, text, _ = request(token, "GET", path, connect=connect)
     if status in (400, 401):

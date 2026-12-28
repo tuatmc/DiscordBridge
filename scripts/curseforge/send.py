@@ -14,8 +14,10 @@ from http.client import HTTPException
 from pathlib import Path
 
 import api
-from history import NOT_STORED, STORED, UNCLEAR
 
+STORED = "stored"
+NOT_STORED = "not stored"
+UNCLEAR = "unclear"
 BUSY = "busy"
 LONGEST_PAUSE = 120
 
@@ -24,8 +26,13 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     jar = Path(sys.argv[1])
-    token, project = api.credentials()
-    arguments = token, project, json.loads(os.environ["METADATA"]), jar.name, jar.read_bytes()
+    try:
+        credentials = api.credentials()
+    except SystemExit as error:
+        print(error, file=sys.stderr)
+        print(f"result={NOT_STORED}")
+        return
+    arguments = *credentials, json.loads(os.environ["METADATA"]), jar.name, jar.read_bytes()
     result, message, file = send_for_id(lambda: api.post_file(*arguments))
     print(message, file=sys.stderr)
     if result == UNCLEAR:

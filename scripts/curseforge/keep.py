@@ -12,14 +12,14 @@ import sys
 
 import files
 from download import DOWNLOAD_ERRORS
-from modules import modules, parse
+from modules import parse
 
 
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     jar, file = sys.argv[1], int(sys.argv[2])
-    module = next(module for module in modules() if module.jar_name == jar)
+    module = files.module_of(jar)
     if module.newest_minecraft:
         keep(module, new_entry(module, file))
 
