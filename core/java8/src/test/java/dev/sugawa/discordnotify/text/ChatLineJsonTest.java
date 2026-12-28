@@ -1,6 +1,7 @@
 package dev.sugawa.discordnotify.text;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import dev.sugawa.discordnotify.discord.incoming.ChatLine;
 import java.net.URI;
@@ -12,7 +13,7 @@ class ChatLineJsonTest {
     void writesOnlyTheTextWithoutAttachments() {
         ChatLine line = new ChatLine("<Alex> \"hi\" ", Collections.emptyList());
         assertEquals("<Alex> \"hi\"", JsonText.render(ChatLineJson.write(line), null));
-        assertEquals(false, ChatLineJson.write(line).contains("extra"));
+        assertFalse(ChatLineJson.write(line).contains("extra"));
     }
 
     @Test

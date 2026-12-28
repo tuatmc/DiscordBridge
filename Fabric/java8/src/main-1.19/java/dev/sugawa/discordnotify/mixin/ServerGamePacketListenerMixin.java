@@ -9,8 +9,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Finds the player of a chat message. MinecraftServerMixin finds the text. Commands do not come here. */
-@Mixin(ServerGamePacketListenerImpl.class)
+/**
+ * Finds the player of a chat message. MinecraftServerMixin finds the text. Commands do not come here. The low priority
+ * puts it before the mixins of mods that replace the message.
+ */
+@Mixin(value = ServerGamePacketListenerImpl.class, priority = 1)
 abstract class ServerGamePacketListenerMixin {
     /** The player of this connection. */
     @Shadow
@@ -19,11 +22,5 @@ abstract class ServerGamePacketListenerMixin {
     @Inject(method = "broadcastChatMessage", at = @At("HEAD"))
     private void discordnotify$startChat(CallbackInfo callback) {
         PlayerAction.CHAT.start(player);
-    }
-
-    /** Also when the game refuses the message. */
-    @Inject(method = "broadcastChatMessage", at = @At("RETURN"))
-    private void discordnotify$endChat(CallbackInfo callback) {
-        PlayerAction.CHAT.end();
     }
 }
