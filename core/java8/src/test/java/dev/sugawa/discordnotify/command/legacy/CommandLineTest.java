@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -109,6 +110,20 @@ class CommandLineTest {
                 .printStackTrace(new PrintWriter(logged, true));
         assertTrue(logged.toString().contains("Caused by: java.lang.Throwable: java.lang.RuntimeException"));
         assertFalse(logged.toString().contains(TOKEN));
+    }
+
+    @Test
+    void doesNotLogMessagesOfFailures() {
+        AtomicBoolean messageRead = new AtomicBoolean();
+        failure = new IllegalStateException() {
+            @Override
+            public String getMessage() {
+                messageRead.set(true);
+                return TOKEN;
+            }
+        };
+        run("bottoken set " + TOKEN, Origin.CONSOLE);
+        assertFalse(messageRead.get());
     }
 
     @ParameterizedTest
