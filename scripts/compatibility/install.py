@@ -30,8 +30,9 @@ FABRIC_INSTALLER_SHA256 = "2487a69dd6f9d9c2605265a7142d77c26ab62edc620e6bcf810d5
 # The first installers for 1.12 look for this library where it does not exist any more
 LOST_LIBRARY = "org/ow2/asm/asm-all/5.1/asm-all-5.1.jar"
 MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
-# Forge for 1.7.10 lets a client without Forge wait for ever, and these other builds drop it, also without the mod
-NEEDS_FORGE_CLIENT = ("Forge-1.7.10-", "Forge-1.20.6-50.0.0", "Forge-1.21.6-56.0.0")
+# Forge for 1.7.10 lets a client without Forge wait for ever, and these builds for 1.20.6 and 1.21.6 drop it.
+# This build for 1.8 accepts it, but drops some at random or crashes. All of this also happens without the mod
+NEEDS_FORGE_CLIENT = ("Forge-1.7.10-", "Forge-1.8-11.14.0.1296", "Forge-1.20.6-50.0.0", "Forge-1.21.6-56.0.0")
 
 
 @dataclass(frozen=True)
@@ -131,7 +132,7 @@ def _server_command(java, server):
 
 
 def _client_version(target):
-    """The client has no loader if the server accepts it, like the players who do not know that there is a mod."""
+    """The client has no loader if the server reliably accepts it, like the players who do not know that there is a mod."""
     if str(target).startswith(NEEDS_FORGE_CLIENT):
         return f"forge::{_full_version(target)}"
     return target.minecraft
