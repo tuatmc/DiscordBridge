@@ -63,9 +63,11 @@ public final class MinecraftBridge {
         EventGuard.run("handle a player leave", () -> bridge.playerLeft(toPlayerInfo(player)));
     }
 
-    /** A chat message. */
+    /** A chat message as the game shows it, with the name of the player. */
     public void onChat(ServerPlayer player, Component message) {
-        EventGuard.run("handle a chat message", () -> bridge.playerChatted(toPlayerInfo(player), render(message)));
+        EventGuard.run(
+                "handle a chat message",
+                () -> bridge.playerChatted(toPlayerInfo(player), render(ChatMessages.textOf(message))));
     }
 
     /**
