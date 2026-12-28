@@ -86,6 +86,10 @@ class NewMinecraft(unittest.TestCase):
         self.releases += ["26.5", "26.3.1"]
         self.assertEqual(["26.5", "26.3.1"], self.due())
 
+    def test_versions_are_compared_as_numbers(self):
+        self.releases += ["26.9", "26.10"]
+        self.assertEqual(["26.10"], self.due())
+
     def test_only_older_releases_are_due_while_one_is_not_merged(self):
         self.releases += ["26.5", "26.6"]
         self.assertEqual([], self.due("26.5"))

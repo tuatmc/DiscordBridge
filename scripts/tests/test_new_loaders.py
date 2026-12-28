@@ -12,7 +12,7 @@ import check
 import targets
 from loaders import Loader
 from modules import Module
-from unchecked import unchecked
+from unchecked import allows, unchecked
 
 RELEASES = ["1.21.2", "1.21.11", "1.21.10", "1.21.1", "1.21", "1.20.4"]
 NEWEST = {"1.21": "21.0.167", "1.21.1": "21.1.269", "1.21.10": "21.10.64"}
@@ -61,6 +61,12 @@ class NewLoaders(unittest.TestCase):
         self.assertEqual(["1.21.1"], unchecked(self.module, passed))
         self.properties["version"] = "2.0.1"
         self.assertEqual(["1.21", "1.21.1"], unchecked(self.module, passed))
+
+    def test_a_fabric_api_older_than_the_range_is_not_checked(self):
+        self.properties["fabricApiRange"] = "[0.14.0+build.371-1.16,)"
+        for version, expected in (("0.13.1+build.370-1.16", False), ("0.18.0+build.387-1.16.1", True)):
+            with self.subTest(version):
+                self.assertEqual(expected, allows(self.module, targets.Target("Fabric", "1.16", "0.20.1", version)))
 
     def test_a_failed_download_never_looks_like_nothing_new(self):
         self.newest["1.21"] = "broken"

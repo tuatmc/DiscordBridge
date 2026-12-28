@@ -6,6 +6,7 @@ Prints a JSON list for build.yml, with the Minecraft versions to check. Leaves o
 Usage: unchecked.py <file with the lines of the passed checks>
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from targets import between, newest_target, passed_line
 from changed import job, print_matrix
 from detect import check_sources
 from download import retried
-from modules import modules
+from modules import modules, parse
 
 
 def main():
@@ -29,7 +30,17 @@ def main():
 def unchecked(module, passed):
     """Return the Minecraft versions whose newest loader is not among the passed checks of this jar."""
     newest = (newest_target(module, minecraft) for minecraft in between(module))
-    return [target.minecraft for target in newest if target and passed_line(module.jar_name, target) not in passed]
+    return [target.minecraft for target in newest
+            if target and allows(module, target) and passed_line(module.jar_name, target) not in passed]
+
+
+def allows(module, target):
+    """Is the Fabric API in the range? The newest one for an old Minecraft can be older than the jar needs."""
+    if target.fabric_api is None:
+        return True
+    versions = (module.properties["fabricApiRange"], target.fabric_api)
+    oldest, newest = (parse(re.search(r"\d+(\.\d+)+", version)[0]) for version in versions)
+    return oldest <= newest
 
 
 if __name__ == "__main__":

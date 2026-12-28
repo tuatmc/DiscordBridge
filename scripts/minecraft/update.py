@@ -31,9 +31,11 @@ def main():
 def find_module(runtime, minecraft):
     """Return the module whose range contains the Minecraft or ends before it."""
     older = [module for module in modules(runtime) if parse(module.name) <= parse(minecraft)]
-    if not older or older[-1].newest_minecraft is None:
-        sys.exit(f"No {runtime} module has an open range before {minecraft}")
+    if not older:
+        sys.exit(f"No {runtime} module starts before {minecraft}")
     module = older[-1]
+    if module.newest_minecraft is None:
+        sys.exit(f"{module.directory} has a fixed last Minecraft, so no new one can follow. Split it by hand")
     if parse(minecraft) <= parse(module.newest_minecraft):
         sys.exit(f"{module.directory} is already checked with {module.newest_minecraft}. Undo that before adding a module")
     return module
