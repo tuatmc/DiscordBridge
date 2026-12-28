@@ -26,8 +26,8 @@ public final class ForgeEvents {
     /** The commands stay after /reload. */
     @SubscribeEvent
     public void onStarting(FMLServerStartingEvent event) {
-        bridge.registerCommands(event.getCommandDispatcher());
         bridge.onServerStarting(event.getServer());
+        bridge.registerCommands(event.getCommandDispatcher());
     }
 
     /** The server has started. */
