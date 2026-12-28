@@ -31,7 +31,9 @@ final class UnexpectedInput {
         catchDirectlyUnder(node, response);
     }
 
-    /** Adds the catcher only to the node. An argument there already catches the token, and two would break completion. */
+    /**
+     * Adds the catcher only to the node. An argument there already catches the token, and two would break completion.
+     */
     void catchDirectlyUnder(CommandNode<CommandSource> node, Command<CommandSource> response) {
         if (node.getChildren().stream().anyMatch(ArgumentCommandNode.class::isInstance)) {
             return;

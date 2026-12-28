@@ -63,15 +63,18 @@ public final class MinecraftBridge {
         EventGuard.run("handle a player leave", () -> bridge.playerLeft(toPlayerInfo(player)));
     }
 
-    /** A line of the chat, and what the player typed. */
-    public void onChat(ServerPlayerEntity player, ITextComponent line, String typed) {
-        EventGuard.run(
-                "handle a chat message",
-                () -> bridge.playerChatted(toPlayerInfo(player), render(ChatMessage.in(line, typed))));
+    /** A line of the chat as other mods left it. Null if they removed it, then Minecraft shows nothing. */
+    public void onChat(ServerPlayerEntity player, ITextComponent line) {
+        EventGuard.run("handle a chat message", () -> {
+            if (line != null) {
+                bridge.playerChatted(toPlayerInfo(player), render(ChatMessage.in(line)));
+            }
+        });
     }
 
     /**
-     * The display of an earned advancement, or null if it has none. If a fake player advanced its owner, who is online, the owner earned it.
+     * The display of an earned advancement, or null if it has none. If a fake player advanced its owner, who is
+     * online, the owner earned it.
      */
     public void onAdvancement(ServerPlayerEntity player, DisplayInfo display) {
         EventGuard.run("handle an advancement", () -> {
@@ -82,7 +85,7 @@ public final class MinecraftBridge {
         });
     }
 
-    /** A death. Called at the head of die, before the CombatTracker is reset. Ignores fake players, who are not online. */
+    /** A death, before the CombatTracker is reset. Ignores fake players, who are not online. */
     public void onDeath(ServerPlayerEntity player) {
         EventGuard.run("handle a player death", () -> {
             if (findOnline(player) == player) {

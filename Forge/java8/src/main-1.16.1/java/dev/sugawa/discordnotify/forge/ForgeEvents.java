@@ -83,7 +83,7 @@ public final class ForgeEvents {
     /** Comes last, after other mods cancelled or changed the message. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onChat(ServerChatEvent event) {
-        bridge.onChat(event.getPlayer(), event.getComponent(), event.getMessage());
+        bridge.onChat(event.getPlayer(), event.getComponent());
     }
 
     /** Comes last, after other mods cancelled the death. */
