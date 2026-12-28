@@ -51,12 +51,12 @@ public final class ForgeEvents {
         }
     }
 
-    /** The line also has the name of the player. If another mod replaced it, only what the player typed is known. */
+    /** Only the text of the usual line, which also has the name of the player. The whole line if another mod changed its form. */
     private static ITextComponent messageIn(ServerChatEvent event) {
         ITextComponent line = event.getComponent();
         return line instanceof TextComponentTranslation && isUsual((TextComponentTranslation) line)
                 ? toComponent(((TextComponentTranslation) line).getFormatArgs()[1])
-                : new TextComponentString(event.getMessage());
+                : line;
     }
 
     private static boolean isUsual(TextComponentTranslation line) {
