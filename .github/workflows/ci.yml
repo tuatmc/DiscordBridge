@@ -83,25 +83,3 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
       modules: ${{ inputs.modules || needs.changes.outputs.modules }}
-
-  # Temporary: the modules of Forge and NeoForge that do not declare ranges yet
-  old:
-    name: old ${{ matrix.runtime }}:${{ matrix.minecraft }}
-    strategy:
-      fail-fast: false
-      matrix:
-        runtime: [Forge, NeoForge]
-        minecraft: ["1.21.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"]
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    env:
-      MODULE: ${{ matrix.runtime }}:${{ matrix.minecraft }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - uses: ./.github/actions/setup-gradle
-      - run: python3 -m unittest discover -s scripts
-      - run: ./.github/scripts/retry-download.sh ./gradlew ":$MODULE:build"
-      - run: python3 scripts/server_check.py "$MODULE" --accept-eula

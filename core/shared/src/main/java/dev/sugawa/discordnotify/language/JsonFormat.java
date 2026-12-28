@@ -12,12 +12,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /** JSON language files such as ja_jp.json. */
 public final class JsonFormat implements LanguageFormat {
-    private static final Pattern NUMBER_FORMAT = Pattern.compile("%(\\d+\\$)?[\\d.]*[df]");
-
     @Override
     public List<String> fileNames(String languageCode) {
         return Collections.singletonList(languageCode + ".json");
@@ -30,7 +27,7 @@ public final class JsonFormat implements LanguageFormat {
         for (Map.Entry<String, JsonElement> entry : parseObject(file).entrySet()) {
             if (entry.getValue().isJsonPrimitive()) {
                 String text = entry.getValue().getAsString();
-                translations.put(entry.getKey(), NUMBER_FORMAT.matcher(text).replaceAll("%$1s"));
+                translations.put(entry.getKey(), NumberFormats.toText(text));
             }
         }
         return translations;
