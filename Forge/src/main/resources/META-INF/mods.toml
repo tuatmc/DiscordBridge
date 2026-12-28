@@ -3,22 +3,22 @@ loaderVersion = "[${forge.substring(0, forge.indexOf('.'))},)"
 license = "MIT"
 
 [[mods]]
-modId = "discordbridge"
+modId = "discordnotify"
 version = "${version}"
-displayName = "DiscordBridge"
+displayName = "DiscordNotify"
 authors = "sugawa"
-displayURL = "https://github.com/tuatmc/DiscordBridge"
+displayURL = "https://github.com/tuatmc/DiscordNotify"
 displayTest = "IGNORE_SERVER_VERSION"
 description = "Connects a Minecraft server with Discord."
 
-[[dependencies.discordbridge]]
+[[dependencies.discordnotify]]
 modId = "forge"
 mandatory = true
 versionRange = "[${forge},)"
 ordering = "NONE"
 side = "SERVER"
 
-[[dependencies.discordbridge]]
+[[dependencies.discordnotify]]
 modId = "minecraft"
 mandatory = true
 versionRange = "[${minecraft}]"

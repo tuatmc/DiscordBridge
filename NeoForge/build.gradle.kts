@@ -19,7 +19,7 @@ subprojects {
                 programArgument("--nogui")
             }
         }
-        mods.register("discordbridge") { sourceSet(main.get()) }
+        mods.register("discordnotify") { sourceSet(main.get()) }
     }
 
     tasks.withType<JavaExec>().configureEach {

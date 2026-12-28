@@ -1,4 +1,4 @@
-"""終了したサーバーのコンソールの出力に, DiscordBridgeのエラーが無いことを確かめる."""
+"""終了したサーバーのコンソールの出力に, DiscordNotifyのエラーが無いことを確かめる."""
 
 import re
 from typing import NamedTuple
@@ -22,8 +22,8 @@ ENTRY = re.compile(
     r"^\[[\d:.]+\] \[.*?/(?P<level>[A-Z]+)\] \[(?P<logger>[^/\]\n]*)/[^\]\n]*\]: |^Exception in thread ",
     re.MULTILINE,
 )
-MOD_LOGGER = re.compile(r"DiscordBridge|de\.su\.di\..+")
-MOD_IN_TEXT = re.compile(r"\bdev\.sugawa\.discordbridge\.|\bdiscordbridge\.mixins\.json\b|\bthread \"DiscordBridge-")
+MOD_LOGGER = re.compile(r"DiscordNotify|de\.su\.di\..+")
+MOD_IN_TEXT = re.compile(r"\bdev\.sugawa\.discordnotify\.|\bdiscordnotify\.mixins\.json\b|\bthread \"DiscordNotify-")
 SHOWN_ERRORS = 5
 SHOWN_LINES = 2
 
@@ -40,7 +40,7 @@ class Entry(NamedTuple):
         return self.logger is not None and MOD_LOGGER.fullmatch(self.logger) is not None
 
     def is_mod_error(self):
-        """ローダーやMinecraftの名前で出た, DiscordBridgeが原因のものも含む."""
+        """ローダーやMinecraftの名前で出た, DiscordNotifyが原因のものも含む."""
         return self.level in ("ERROR", "FATAL", None) and (self.is_from_mod() or MOD_IN_TEXT.search(self.text) is not None)
 
     def summary(self):
@@ -63,10 +63,10 @@ def check_log(log, expected_warning):
     errors = [entry for entry in entries if entry.is_mod_error()]
     if errors:
         shown = "\n".join(entry.summary() for entry in errors[:SHOWN_ERRORS])
-        raise CheckFailed(f"{log.name} にDiscordBridgeのエラーが{len(errors)}件ある\n{shown}")
+        raise CheckFailed(f"{log.name} にDiscordNotifyのエラーが{len(errors)}件ある\n{shown}")
     if not any(e.is_from_mod() and e.level == "WARN" and expected_warning in e.text for e in entries):
         raise CheckFailed(
-            f"{log.name} でDiscordBridgeの警告「{expected_warning}」を見分けられない. "
+            f"{log.name} でDiscordNotifyの警告「{expected_warning}」を見分けられない. "
             "ログの形が変わったなら server_log.py の ENTRY と MOD_LOGGER を, "
             "Modの警告が変わったなら server_check.py の NOT_CONNECTED を直す"
         )

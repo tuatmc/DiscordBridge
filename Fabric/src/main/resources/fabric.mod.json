@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "id": "discordbridge",
+  "id": "discordnotify",
   "version": "${version}",
-  "name": "DiscordBridge",
+  "name": "DiscordNotify",
   "description": "Connects a Minecraft server with Discord.",
   "authors": ["sugawa"],
   "contact": {
-    "sources": "https://github.com/tuatmc/DiscordBridge"
+    "sources": "https://github.com/tuatmc/DiscordNotify"
   },
   "license": "MIT",
   "environment": "server",
   "entrypoints": {
-    "server": ["dev.sugawa.discordbridge.fabric.DiscordBridgeFabric"]
+    "server": ["dev.sugawa.discordnotify.fabric.DiscordNotifyFabric"]
   },
-  "mixins": ["discordbridge.mixins.json"],
+  "mixins": ["discordnotify.mixins.json"],
   "depends": {
     "fabricloader": ">=${fabricLoader}",
     "minecraft": "${minecraft}",
