@@ -1,6 +1,7 @@
 package dev.sugawa.discordnotify;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -137,6 +138,25 @@ class BridgeServiceTest {
         assertEquals(1000, current.readCloseCode());
         service.playerJoined(PLAYER);
         assertTrue(discord.staysQuiet());
+    }
+
+    @Test
+    void keepsBothChangesOfTwoThreads() throws Exception {
+        service.start(new FakeMinecraft());
+        Thread rcon = new Thread(() -> service.commands().setMessage("death", false));
+        config.duringUpdate = () -> startAndAwaitBlockedOrFinished(rcon);
+        service.commands().setMessage("chat", false);
+        rcon.join();
+        for (String type : new String[] {"chat", "death"}) {
+            assertFalse(service.config().get().get(ConfigItems.toggles().get(type)));
+        }
+    }
+
+    private static void startAndAwaitBlockedOrFinished(Thread thread) {
+        thread.start();
+        while (thread.getState() != Thread.State.BLOCKED && thread.isAlive()) {
+            Thread.yield();
+        }
     }
 
     private FakeGatewayPeer startRunning() throws Exception {
