@@ -3,6 +3,7 @@ package dev.sugawa.discordnotify.net;
 import static dev.sugawa.discordnotify.testing.TestValues.repeat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -81,6 +82,7 @@ class SocketTransportTest {
     void doesNotQuoteInvalidHeaders() {
         HttpCall call = HttpCall.get(url("http")).header("Authorization", "Bot secret\nX: y");
         IOException error = assertThrows(IOException.class, () -> transport.exchange(call, TIMEOUT));
+        assertInstanceOf(IllegalArgumentException.class, error.getCause());
         assertFalse((error + " " + error.getCause()).contains("secret"));
     }
 

@@ -16,6 +16,8 @@ import java.util.Map;
 final class FakeConfig implements ConfigProvider {
     private final Map<List<String>, Object> file = new HashMap<>();
     boolean broken;
+    /** Runs once, after the next update has read its values and before it returns them. */
+    Runnable duringUpdate = () -> {};
 
     FakeConfig() {
         for (NotificationType type : NotificationType.values()) {
@@ -41,6 +43,10 @@ final class FakeConfig implements ConfigProvider {
     public ConfigValues update(List<ConfigChange<?>> changes) throws ConfigException {
         load();
         changes.forEach(change -> file.put(change.item().path(), change.value()));
-        return load();
+        ConfigValues values = load();
+        Runnable task = duringUpdate;
+        duringUpdate = () -> {};
+        task.run();
+        return values;
     }
 }
