@@ -80,20 +80,41 @@ fun Project.shade() {
         }
     dependencies {
         listOf(libs.night.config.core, libs.night.config.toml, project(":core:java8")).forEach {
-            "implementation"(it)
+            "compileOnly"(it)
             embed(it)
         }
     }
     tasks.named<Jar>("jar") { enabled = false }
     tasks.named<ShadowJar>("shadowJar") {
-        configurations = listOf(embed)
+        embedLibraries(embed)
         archiveClassifier = ""
         addMultiReleaseAttribute = newestJava > 8
-        exclude("META-INF/maven/**", "**/module-info.class")
         exclude { file -> versionFolder.matchEntire(file.path)?.let { it.groupValues[1].toInt() > newestJava } ?: false }
-        relocate("com.electronwill.nightconfig", "dev.sugawa.discordnotify.library.nightconfig")
         includeLicenses()
     }
+    prepareLibrariesForRuns(embed)
+}
+
+/**
+ * Development runs use the same packages as the jar, because Forge has another version of Night Config. No classes for
+ * newer Java versions, because loaders for Minecraft before 1.20.5 cannot start with the manifests of Night Config.
+ */
+fun Project.prepareLibrariesForRuns(embed: Configuration) {
+    val libraries =
+        tasks.register<ShadowJar>("librariesForRuns") {
+            embedLibraries(embed)
+            archiveFileName = "libraries.jar"
+            destinationDirectory = layout.buildDirectory.dir("tmp/librariesForRuns")
+            addMultiReleaseAttribute = false
+            exclude("META-INF/versions/**")
+        }
+    dependencies { "runtimeOnly"(files(libraries)) }
+}
+
+fun ShadowJar.embedLibraries(embed: Configuration) {
+    configurations = listOf(embed)
+    exclude("META-INF/maven/**", "**/module-info.class")
+    relocate("com.electronwill.nightconfig", "dev.sugawa.discordnotify.library.nightconfig")
 }
 
 /** Night Config has a notice of its own here, because the other one is about an unchanged library in its own jar. */

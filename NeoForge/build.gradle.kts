@@ -31,7 +31,8 @@ fun Project.registerMod() {
 fun Project.hidesLibraries() = GradleVersion.version(extra["minecraft"] as String) < GradleVersion.version("1.21.9")
 
 fun Project.showLibrariesInDevelopment() {
-    dependencies { "additionalRuntimeClasspath"(project(":core:${property("core")}")) }
+    val libraries = if (property("core") == "java8") files(tasks.named("librariesForRuns")) else project(":core:java21")
+    dependencies { "additionalRuntimeClasspath"(libraries) }
 }
 
 /** The shaded jar already has the final names, because NeoForge runs with those of Mojang. */

@@ -117,7 +117,7 @@ fun Project.registerRuns() {
     val isOld = property("core") == "java8"
     val hasModules = GradleVersion.version(name) >= GradleVersion.version("1.17")
     the<MinecraftExtensionForProject>().runs {
-        if (isOld) configureEach { extraLibraries(configurations["embed"]) }
+        if (isOld) configureEach { extraLibraries(files(tasks.named("librariesForRuns"))) }
         // The launch tool of ForgeGradle cannot see the class that it starts
         if (isOld && hasModules) configureEach { jvmArgs("--add-exports=$launcher=ALL-UNNAMED") }
         register("server") { args("--nogui") }
