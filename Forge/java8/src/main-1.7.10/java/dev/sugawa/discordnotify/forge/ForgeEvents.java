@@ -1,0 +1,63 @@
+package dev.sugawa.discordnotify.forge;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import dev.sugawa.discordnotify.minecraft.MinecraftBridge;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.ServerChatEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.AchievementEvent;
+
+/** Passes the events to the MinecraftBridge. They come last, after other mods could change or cancel them. */
+public final class ForgeEvents {
+    private final MinecraftBridge bridge;
+
+    private ForgeEvents(MinecraftBridge bridge) {
+        this.bridge = bridge;
+    }
+
+    /** Registers all events. */
+    static void register(MinecraftBridge bridge) {
+        MinecraftForge.EVENT_BUS.register(new ForgeEvents(bridge));
+        FMLCommonHandler.instance().bus().register(new FmlEvents(bridge));
+    }
+
+    /** A chat message. Another mod can remove the whole line. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onChat(ServerChatEvent event) {
+        if (event.component != null) {
+            bridge.onChat(event.player, messageIn(event));
+        }
+    }
+
+    /** The line also has the name of the player. If another mod replaced it, only what the player typed is known. */
+    private static IChatComponent messageIn(ServerChatEvent event) {
+        ChatComponentTranslation line = event.component;
+        Object[] parts = line.getFormatArgs();
+        boolean isUsual = line.getKey().equals("chat.type.text") && parts.length == 2;
+        return isUsual && parts[1] instanceof IChatComponent
+                ? (IChatComponent) parts[1]
+                : new ChatComponentText(event.message);
+    }
+
+    /** An achievement, before the game looks whether the player can get it. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onAchievement(AchievementEvent event) {
+        if (event.entityPlayer instanceof EntityPlayerMP) {
+            bridge.onAdvancement((EntityPlayerMP) event.entityPlayer, event.achievement);
+        }
+    }
+
+    /** A death. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onDeath(LivingDeathEvent event) {
+        if (event.entityLiving instanceof EntityPlayerMP) {
+            bridge.onDeath((EntityPlayerMP) event.entityLiving);
+        }
+    }
+}
