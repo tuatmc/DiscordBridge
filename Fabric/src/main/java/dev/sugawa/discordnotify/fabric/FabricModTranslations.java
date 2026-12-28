@@ -1,5 +1,6 @@
 package dev.sugawa.discordnotify.fabric;
 
+import dev.sugawa.discordnotify.language.JsonFormat;
 import dev.sugawa.discordnotify.language.LanguageFiles;
 import dev.sugawa.discordnotify.platform.ModTranslations;
 import java.io.IOException;
@@ -12,14 +13,14 @@ import net.fabricmc.loader.api.ModContainer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** FabricのModが持つ翻訳. */
+/** Translations in the mods of Fabric. */
 final class FabricModTranslations implements ModTranslations {
     private static final Logger LOGGER = LoggerFactory.getLogger("DiscordNotify");
     private static final String BUILTIN = "builtin";
 
     private final List<ModContainer> mods;
 
-    /** Minecraft本体とJavaを除いたModから読む. */
+    /** Reads all mods but Minecraft itself and Java. */
     FabricModTranslations(Collection<ModContainer> allMods) {
         mods = allMods.stream()
                 .filter(mod -> !BUILTIN.equals(mod.getMetadata().getType()))
@@ -39,7 +40,7 @@ final class FabricModTranslations implements ModTranslations {
         Map<String, String> translations = new HashMap<>();
         try {
             for (Path root : mod.getRootPaths()) {
-                translations.putAll(LanguageFiles.readAssets(root, languageCode));
+                translations.putAll(LanguageFiles.readAssets(root, new JsonFormat(), languageCode));
             }
         } catch (IOException | RuntimeException e) {
             LOGGER.warn(

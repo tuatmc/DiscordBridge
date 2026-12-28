@@ -3,7 +3,7 @@ package dev.sugawa.discordnotify.minecraft;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import dev.sugawa.discordnotify.language.LanguageFiles;
+import dev.sugawa.discordnotify.language.JsonFormat;
 import dev.sugawa.discordnotify.language.Translations;
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,7 +60,7 @@ class ComponentTextTest {
 
     private static Map<String, String> readEnglish() throws IOException {
         try (InputStream json = MinecraftServer.class.getResourceAsStream("/assets/minecraft/lang/en_us.json")) {
-            return LanguageFiles.parse(json);
+            return new JsonFormat().parse(json);
         }
     }
 }

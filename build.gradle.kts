@@ -4,7 +4,8 @@ plugins {
     alias(libs.plugins.spotless)
 }
 
-val javaSources = files(subprojects.map { fileTree(it.projectDir.resolve("src")) { include("**/*.java") } })
+val sourceDirectories = subprojects.map { it.projectDir.resolve("src") } + file("core/shared/src")
+val javaSources = files(sourceDirectories.map { fileTree(it) { include("**/*.java") } })
 
 repositories.mavenCentral()
 

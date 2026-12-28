@@ -1,8 +1,10 @@
 [tools]
-java = ["temurin-25.0.5.1+2.0.LTS", "temurin-21.0.13.1+2.0.LTS"]
+java = ["temurin-25.0.5.1+2.0.LTS", "temurin-21.0.13.1+2.0.LTS", "temurin-17.0.21.1+2", "zulu-8.98.0.201"]
 
 [env]
-JDK_21 = { value = "{{ tools.java[1].path }}", tools = true }
+JDK21 = { value = "{{ tools.java[1].path }}", tools = true }
+JDK17 = { value = "{{ tools.java[2].path }}", tools = true }
+JDK8 = { value = "{{ tools.java[3].path }}", tools = true }
 
 [tasks.setup]
 description = "全バージョンのMinecraftと依存を用意する"
