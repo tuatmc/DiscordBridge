@@ -95,7 +95,7 @@ generateVersion()
 generateMixinConfig()
 includeIcon()
 includeLicense()
-embedCore()
+if (core == "java8" && runtime.name != "Fabric") apply(plugin = "com.gradleup.shadow") else embedCore()
 if (end == Ends.NEWEST) useNewestVersions()
 
 /** Ends of the ranges that a module can be compiled against. The jar is always built with the oldest. */

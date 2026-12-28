@@ -1,10 +1,16 @@
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import org.apache.tools.ant.filters.ReplaceTokens
+import org.gradle.util.GradleVersion
+
 plugins {
     base
     checkstyle
     alias(libs.plugins.fabric.loom) apply false
     alias(libs.plugins.fabric.loom.remap) apply false
     alias(libs.plugins.forge.gradle) apply false
+    alias(libs.plugins.forge.renamer) apply false
     alias(libs.plugins.neoforge.moddev) apply false
+    alias(libs.plugins.shadow) apply false
     alias(libs.plugins.spotless)
 }
 
@@ -53,5 +59,54 @@ subprojects {
                 excludeVersionByRegex("org\\.lwjgl|com\\.google\\.jimfs", ".*", ".*-(mojang|fabric).*")
             }
         }
+    }
+}
+
+// The scripts in gradle/ cannot see the classes of plugins, so this is here. gradle/mod.gradle.kts applies the plugin
+subprojects { pluginManager.withPlugin("com.gradleup.shadow") { shade() } }
+
+/**
+ * Puts core/java8 and Night Config into the jar. Night Config moves to a package of this mod, because its version in
+ * the loader changes inside the ranges, and Forge before 1.13 has none.
+ */
+fun Project.shade() {
+    // Forge before 1.17 cannot read classes for newer Java versions
+    val newestJava = if (GradleVersion.version(name) < GradleVersion.version("1.17")) 8 else 17
+    val versionFolder = Regex("META-INF/versions/(\\d+)(/.*)?")
+    val embed =
+        configurations.create("embed") {
+            isCanBeConsumed = false
+            isTransitive = false
+        }
+    dependencies {
+        listOf(libs.night.config.core, libs.night.config.toml, project(":core:java8")).forEach {
+            "implementation"(it)
+            embed(it)
+        }
+    }
+    tasks.named<Jar>("jar") { enabled = false }
+    tasks.named<ShadowJar>("shadowJar") {
+        configurations = listOf(embed)
+        archiveClassifier = ""
+        addMultiReleaseAttribute = newestJava > 8
+        exclude("META-INF/maven/**", "**/module-info.class")
+        exclude { file -> versionFolder.matchEntire(file.path)?.let { it.groupValues[1].toInt() > newestJava } ?: false }
+        relocate("com.electronwill.nightconfig", "dev.sugawa.discordnotify.library.nightconfig")
+        includeLicenses()
+    }
+}
+
+/** Night Config has a notice of its own here, because the other one is about an unchanged library in its own jar. */
+fun ShadowJar.includeLicenses() {
+    val tokens = mapOf("NIGHT_CONFIG_VERSION" to libs.versions.night.config.get())
+    inputs.property("noticeTokens", tokens)
+    from(rootProject.file("LICENSE"))
+    from(rootProject.file("licenses/night-config")) {
+        exclude("NOTICE.txt")
+        into("licenses/night-config")
+    }
+    from(rootProject.file("licenses/night-config-relocated")) {
+        into("licenses/night-config")
+        filter<ReplaceTokens>("tokens" to tokens)
     }
 }
