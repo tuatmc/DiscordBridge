@@ -20,7 +20,7 @@ PROXY_PORT = 8443
 PASSWORD = "changeit"
 FAKE_HOSTS = (API_HOST, GATEWAY_HOST, RESUME_HOST, META_HOST, ASSETS_HOST)
 # Minecraft and the loaders ask these also without the mod
-TOLERATED_HOSTS = set()
+TOLERATED_HOSTS = {"files.minecraftforge.net"}
 
 
 def prepare(directory: Path, java):
@@ -85,7 +85,7 @@ class _Proxy(_Handler):
     def do_CONNECT(self):
         host, _, port = self.path.rpartition(":")
         if host not in FAKE_HOSTS or port != "443":
-            self._refuse(host if port == "443" else self.path)
+            self._refuse(host)
             return
         self.send_response(200)
         self.end_headers()
@@ -102,7 +102,7 @@ class _Proxy(_Handler):
         self.send_error(502)
 
     def _refuse_plain(self):
-        self._refuse(f"{urlsplit(self.path).hostname} without TLS")
+        self._refuse(urlsplit(self.path).hostname)
 
     do_GET = do_HEAD = do_POST = _refuse_plain
 

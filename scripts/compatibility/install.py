@@ -27,6 +27,9 @@ PORTABLEMC_SHA256 = "9b55d0d75b4e5a30d697109869a301009c5927883d34746ce212605e8a6
 FABRIC_INSTALLER_URL = "https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.1/fabric-installer-1.1.1.jar"
 FABRIC_INSTALLER_SHA256 = "2487a69dd6f9d9c2605265a7142d77c26ab62edc620e6bcf810d581d2ee31b79"
 
+# The first installers for 1.12 look for this library where it does not exist any more
+LOST_LIBRARY = "org/ow2/asm/asm-all/5.1/asm-all-5.1.jar"
+MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
 # Forge for these keeps a client without Forge waiting for ever
 NEEDS_FORGE_CLIENT = {"1.7.10"}
 
@@ -80,10 +83,8 @@ class Installer:
         return [str(self.portablemc), "--output", "machine", "--main-dir", str(self.minecraft), "start"]
 
     def _client_command(self, target, client):
-        """It joins the server by itself."""
         options = ["--mc-dir", str(client), "--jvm", self._java(target), "--resolution", "854x480",
-                   "--username", settings.PLAYER, "--join-server", "127.0.0.1",
-                   "--join-server-port", str(settings.SERVER_PORT)]
+                   "--username", settings.PLAYER]
         return [*self._portablemc(), "--fetch-exclude-all", *options, _client_version(target).replace("::", "-")]
 
     def _install_server(self, target, server):
@@ -98,6 +99,9 @@ class Installer:
             url = _installer_url(target)
             installer = _fetch(url, server / "installer.jar", *_published_checksum(url))
             options = ["--installServer"]
+            if target.minecraft.startswith("1.12"):
+                library = f"{MAVEN_CENTRAL}/{LOST_LIBRARY}"
+                _fetch(library, server / "libraries" / LOST_LIBRARY, *_published_checksum(library))
         _run([self._java(target), "-jar", str(installer), *options], server)
         installer.unlink()
         (server / "installed").touch()

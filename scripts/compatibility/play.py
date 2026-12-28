@@ -10,7 +10,6 @@ import os
 import re
 import sys
 import time
-import tomllib
 from pathlib import Path
 
 import logs
@@ -20,9 +19,11 @@ from failed import Failed, require
 from fake_discord import (CHANNEL_ID, CHANNEL_NAME, GATEWAY_HOST, IDENTIFY, INTENTS, RESUME, RESUME_HOST, SESSION_ID,
                           TOKEN, Discord, Message)
 from fake_mojang import Mojang
+from inspection import CONFIGURED_LANGUAGE, config_problems, log_problems, token_problems
+from joining import join
 from player import Player
 from program import Program
-from settings import MOD_CONFIG, PLAYER
+from settings import PLAYER
 from waiting import wait
 
 AVATAR = f"https://api.mcheads.org/head/{PLAYER}"
@@ -31,13 +32,7 @@ STOPPED = Message(title="The server has stopped! :x:")
 RELOADED = Message(title="DiscordNotify settings have been reloaded! :repeat:")
 JOINED = Message(author=f"{PLAYER} joined the server!", icon=AVATAR)
 LEFT = Message(author=f"{PLAYER} left the server!", icon=AVATAR)
-LOGIN = rf"{PLAYER}\[/[\d.]+:\d+\] logged in"
-LOGOUT = r"lost connection|Disconnecting "
-JOIN_ATTEMPTS = 8
-# The check itself drops this connection
-EXPECTED_WARNING = r"/WARN\].*Disconnected from Discord \(code 4000\)\. Reconnecting in \d+ s"
-NOTIFICATIONS = ("player_join", "player_leave", "chat", "advancement", "death", "server_start", "server_stop", "botreload")
-LANGUAGE = "ja_jp"
+LANGUAGE = CONFIGURED_LANGUAGE.lower().replace("-", "_")
 
 
 class Play:
@@ -82,7 +77,7 @@ class Play:
         return steps
 
     def end(self):
-        return self.die, self.resume, self.leave, self.stop
+        return self.die, self.respawn, self.resume, self.leave, self.stop
 
     def _problem(self, step):
         self._log(f"Step: {step.__name__}")
@@ -123,29 +118,9 @@ class Play:
         require(self.server.finds(reply, 20), "The console got no name of the channel")
 
     def join(self):
-        """NeoForge 26.4 can drop the client, so join again, but only after this known error."""
-        self.player.start()
-        start, seconds = 0, 240
-        for attempt in range(1, JOIN_ATTEMPTS + 1):
-            if self._stays(start, seconds):
-                self._log(f"Joined in attempt {attempt}")
-                self._expect(JOINED)
-                return
-            log = self.server.text()[start:]
-            require(self.server.is_running() and logs.is_dropped_by_neoforge(log), "The client could not join")
-            print(f"NeoForge dropped the client in attempt {attempt}", file=sys.stderr, flush=True)
-            self._forget_dropped_attempt()
-            start, seconds = len(self.server.text()), 60
-            self.player.join_again()
-        raise Failed(f"NeoForge dropped the client {JOIN_ATTEMPTS} times")
-
-    def _stays(self, start, seconds):
-        """Wait until the player joined and was not dropped soon after."""
-        def has(pattern):
-            return re.search(pattern, self.server.text()[start:])
-        wait(lambda: has(LOGIN) or has(LOGOUT) or logs.is_dropped_by_neoforge(self.server.text()[start:]), seconds,
-             lambda: self.server.is_running() and self.player.is_running())
-        return has(LOGIN) and not wait(lambda: has(LOGOUT), 5, self.server.is_running)
+        attempt = join(self.server, self.player, self._forget_dropped_attempt)
+        self._log(f"Joined in attempt {attempt}")
+        self._expect(JOINED)
 
     def _forget_dropped_attempt(self):
         """It gives no message, or a join and a leave."""
@@ -181,8 +156,11 @@ class Play:
     def use_commands_of_the_mod(self):
         self.player.says("/discordnotify channel get")
         require(self.player.sees(f"Discord channel: #{CHANNEL_NAME}"), "The player got no name of the channel")
+        self._try_to_remove_the_token()
+
+    def _try_to_remove_the_token(self):
         self.player.says("/discordnotify bottoken remove")
-        require(self.player.sees("Players are not allowed"), "The player was not refused")
+        require(self.player.sees("Players are not allowed"), "The player got no reason why this is not allowed")
 
     def receive_message(self):
         self.discord.say_as_bot("Text of the bot")
@@ -191,10 +169,11 @@ class Play:
         require(not self.player.sees("Text of the bot", 1), "A message of the bot itself reached the game")
 
     def change_language(self):
-        self.server.enter("discordnotify language ja-JP")
+        self.server.enter(f"discordnotify language {CONFIGURED_LANGUAGE}")
         self._expect(RELOADED)
         directory = self.directory / "discordnotify/lang" / self.game["minecraft"]
-        require(wait(lambda: list(directory.glob(f"{LANGUAGE}.*[!p]")), 30, self.server.is_running),
+        files = [directory / f"{LANGUAGE}.{ending}" for ending in ("json", "lang")]
+        require(wait(lambda: any(file.exists() for file in files), 30, self.server.is_running),
                 "The mod did not download the language")
         time.sleep(2)
 
@@ -217,9 +196,14 @@ class Play:
         self.player.says("/kill")
         self._expect(self._of_player(self.dialect.killed(PLAYER)))
 
+    def respawn(self):
+        """The game makes a new player, who must still be known to the commands."""
+        self.player.respawns()
+        self._try_to_remove_the_token()
+
     def resume(self):
         """The mod must continue the session, and get what comes after it."""
-        wait(lambda: self.discord.heartbeats, 10)
+        wait(lambda: self.discord.heartbeats, 20)
         require(self.discord.heartbeats, "The mod sent no heartbeat")
         expected = RESUME_HOST, RESUME, {"token": TOKEN, "session_id": SESSION_ID, "seq": self.discord.sequence}
         self.discord.drop_connection()
@@ -260,36 +244,12 @@ class Play:
     def _finish(self):
         """Look at everything that no step asked for."""
         self.player.kill()
-        if self.server:
-            self.server.kill()
+        self.server.kill()
         problems = [f"Discord got a message that nobody expected: {message}" for message in self.discord.unexpected()]
         problems += self.discord.problems
         problems += [f"The server contacted an unknown host: {host}" for host in self.network.unknown_hosts()]
-        return problems + self._log_problems() + self._token_problems() + self._config_problems()
-
-    def _log_problems(self):
-        """Leave out the directory of the repository, because its path can contain the name of the mod."""
-        log = (self.log_before_stop or self.server.text()).replace(str(self.results.parents[3]), "")
-        return [f"In the log of the server: {entry[:600]}" for entry in logs.mod_problems(log, EXPECTED_WARNING)[:5]]
-
-    def _token_problems(self):
-        files = [*self.results.glob("*.log"), *self.directory.glob("logs/*"), *self.directory.glob("crash-reports/*")]
-        files.remove(self.results / "network.log")
-        return [f"The token is in {file.name}" for file in files if TOKEN.encode() in file.read_bytes()]
-
-    def _config_problems(self):
-        try:
-            config = tomllib.loads((self.directory / MOD_CONFIG).read_text())
-            minecraft, discord = config["minecraft"], config["discord"]
-            items = [minecraft["op_permission"], minecraft["allow_player_setup_bot_token"], discord["ignore_bot"],
-                     discord["chat"]["enabled"], discord["chat"]["format"],
-                     *(minecraft[name][key] for name in NOTIFICATIONS for key in ("enabled", "json"))]
-            values = minecraft["language"], discord["bot_token"], discord["channel_id"]
-        except (KeyError, tomllib.TOMLDecodeError) as error:
-            return [f"The config file is not complete: {error!r}"]
-        if None in items or values != ("ja-JP", TOKEN, CHANNEL_ID):
-            return [f"The config file has wrong values: {values}"]
-        return []
+        problems += log_problems(self.log_before_stop or self.server.text(), self.results.parents[3])
+        return problems + token_problems(self.directory, self.results) + config_problems(self.directory)
 
 
 def main():

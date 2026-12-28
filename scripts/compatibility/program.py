@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from failed import Failed
 from waiting import wait
 
 # Forge for 1.14.4 to 1.20.1 can crash on its own config before it loads any mod
@@ -52,8 +53,11 @@ class Program:
 
     def enter(self, line):
         """Type a line into the console."""
-        self._process.stdin.write(f"{line}\n".encode())
-        self._process.stdin.flush()
+        try:
+            self._process.stdin.write(f"{line}\n".encode())
+            self._process.stdin.flush()
+        except OSError as error:
+            raise Failed(f"The console is closed, so {line!r} was not run") from error
 
     def ends(self, seconds):
         """Wait until the program has ended."""
