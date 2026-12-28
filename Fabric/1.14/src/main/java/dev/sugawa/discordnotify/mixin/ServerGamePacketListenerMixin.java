@@ -12,9 +12,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Finds the player of a chat message. MinecraftServerMixin finds the text. Commands run in the same method, so this
- * looks only at the call that sends the chat message.
+ * looks only at the call that sends the chat message. The low priority puts it before the mixins of mods that replace
+ * this call.
  */
-@Mixin(ServerGamePacketListenerImpl.class)
+@Mixin(value = ServerGamePacketListenerImpl.class, priority = 1)
 abstract class ServerGamePacketListenerMixin {
     private static final String BROADCAST =
             "Lnet/minecraft/server/players/PlayerList;broadcastMessage(Lnet/minecraft/network/chat/Component;Z)V";
@@ -26,10 +27,5 @@ abstract class ServerGamePacketListenerMixin {
     @Inject(method = "handleChat", at = @At(value = "INVOKE", target = BROADCAST))
     private void discordnotify$startChat(ServerboundChatPacket packet, CallbackInfo callback) {
         PlayerAction.CHAT.start(player);
-    }
-
-    @Inject(method = "handleChat", at = @At(value = "INVOKE", target = BROADCAST, shift = At.Shift.AFTER))
-    private void discordnotify$endChat(ServerboundChatPacket packet, CallbackInfo callback) {
-        PlayerAction.CHAT.end();
     }
 }

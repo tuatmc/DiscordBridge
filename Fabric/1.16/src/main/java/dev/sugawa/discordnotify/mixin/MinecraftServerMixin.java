@@ -28,7 +28,8 @@ abstract class MinecraftServerMixin {
         }
         ServerPlayer sender = playerList.getPlayer(senderId);
         if (sender != null) {
-            PlayerAction.CHAT.report(sender, message);
+            PlayerAction.CHAT.start(sender);
+            PlayerAction.CHAT.complete(message);
         }
     }
 }
