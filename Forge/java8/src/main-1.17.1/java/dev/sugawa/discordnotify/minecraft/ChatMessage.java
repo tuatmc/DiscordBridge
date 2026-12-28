@@ -4,15 +4,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 
-/** Finds the message in a line of the chat, which also has the name of the player. */
+/** Finds what Discord gets of a line of the chat. */
 final class ChatMessage {
     private static final String LINE_KEY = "chat.type.text";
 
     private ChatMessage() {}
 
-    /** The message as other mods left it. If one gave the line another form, the whole line, because it may be censored. */
+    /** The text of a usual line, without the name of the player. The whole line if a mod gave it another form. */
     static Component in(Component line) {
         if (line instanceof TranslatableComponent translation
+                && line.getSiblings().isEmpty()
                 && translation.getKey().equals(LINE_KEY)
                 && translation.getArgs().length == 2) {
             return toComponent(translation.getArgs()[1]);
