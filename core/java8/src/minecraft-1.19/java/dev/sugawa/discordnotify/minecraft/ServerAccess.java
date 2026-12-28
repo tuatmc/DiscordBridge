@@ -5,10 +5,15 @@ import dev.sugawa.discordnotify.language.JsonFormat;
 import dev.sugawa.discordnotify.language.LanguageFormat;
 import dev.sugawa.discordnotify.platform.MinecraftAccess;
 import dev.sugawa.discordnotify.text.ChatLineJson;
+import dev.sugawa.discordnotify.util.Json;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Optional;
@@ -17,8 +22,6 @@ import net.minecraft.server.MinecraftServer;
 
 /** The running server. */
 final class ServerAccess implements MinecraftAccess {
-    private static final String ENGLISH = "assets/minecraft/lang/en_us.json";
-
     private final MinecraftServer server;
     private final Path serverDirectory;
 
@@ -28,9 +31,14 @@ final class ServerAccess implements MinecraftAccess {
         this.serverDirectory = serverDirectory;
     }
 
+    /** Reads it like the game does, because getServerVersion has another name in the jar of Forge from 1.20.2. */
     @Override
     public String version() {
-        return server.getServerVersion();
+        try (Reader json = new InputStreamReader(openGameFile("version.json"), StandardCharsets.UTF_8)) {
+            return Json.parse(json).getAsJsonObject().get("name").getAsString();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
@@ -43,24 +51,27 @@ final class ServerAccess implements MinecraftAccess {
         return new JsonFormat();
     }
 
-    /** Prefers the file in the Minecraft jar, because on Fabric the jars of mods are found first. */
     @Override
     public InputStream openEnglish() throws IOException {
-        Optional<URL> english = findInMinecraftJar();
-        InputStream json = english.isPresent()
-                ? english.get().openStream()
-                : MinecraftServer.class.getResourceAsStream("/" + ENGLISH);
-        if (json == null) {
-            throw new FileNotFoundException(ENGLISH);
-        }
-        return json;
+        return openGameFile("assets/minecraft/lang/en_us.json");
     }
 
-    private static Optional<URL> findInMinecraftJar() throws IOException {
+    /** Prefers the file in the Minecraft jar, because on Fabric the jars of mods are found first. */
+    private static InputStream openGameFile(String name) throws IOException {
+        Optional<URL> file = findInMinecraftJar(name);
+        InputStream content =
+                file.isPresent() ? file.get().openStream() : MinecraftServer.class.getResourceAsStream("/" + name);
+        if (content == null) {
+            throw new FileNotFoundException(name);
+        }
+        return content;
+    }
+
+    private static Optional<URL> findInMinecraftJar(String name) throws IOException {
         String classFile = MinecraftServer.class.getName().replace('.', '/') + ".class";
         String classUrl = String.valueOf(MinecraftServer.class.getResource("/" + classFile));
-        String expected = classUrl.replace(classFile, ENGLISH);
-        return Collections.list(MinecraftServer.class.getClassLoader().getResources(ENGLISH)).stream()
+        String expected = classUrl.replace(classFile, name);
+        return Collections.list(MinecraftServer.class.getClassLoader().getResources(name)).stream()
                 .filter(url -> url.toString().equals(expected))
                 .findFirst();
     }
