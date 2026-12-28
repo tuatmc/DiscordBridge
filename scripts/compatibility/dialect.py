@@ -38,6 +38,11 @@ class Dialect:
         """The title of the achievement for opening the inventory."""
         return self._translations["achievement.openInventory"]
 
+    @property
+    def kill(self):
+        """The command to die. From 1.13 to 1.14.4 it needs a target."""
+        return "/kill @s" if self._version >= (1, 13) else "/kill"
+
     def killed(self, player):
         """Return the message for /kill. It has a text of its own since 1.20."""
         key = GENERIC_KILL if self._version >= (1, 20) else PLAIN_KILL

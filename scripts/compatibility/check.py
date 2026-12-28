@@ -5,10 +5,11 @@ Downloads the games first. Then plays in a sandbox without a network, so nothing
 Everything is stored in build/compatibility, with the logs of each game and a picture of each failed step in results.
 
 A Minecraft version inside the range is checked with its newest loader. The newest checked one is refused, use newest.
+With a loader, and on Fabric the version of Fabric API, it is checked with these: 1.16.5:0.20.1:0.42.0+1.16
 
 Exits with 1 if the jar failed, and with 75 if the games could not be downloaded.
 
-Usage: check.py <jar> <Runtime:version> <oldest|newest|Minecraft version>...
+Usage: check.py <jar> <Runtime:version> <oldest|newest|Minecraft version[:loader[:Fabric API]]>...
 """
 
 import dataclasses
@@ -21,7 +22,7 @@ from pathlib import Path
 
 import settings
 from install import Installer
-from targets import is_between, newest_target, passed_line, targets
+from targets import Target, is_between, newest_target, passed_line, targets
 
 from download import DOWNLOAD_ERRORS, retried
 from modules import ROOT, RUNTIMES, Module
@@ -38,16 +39,27 @@ def main():
     module = Module(runtime, minecraft)
     if runtime not in RUNTIMES or not module.declaration.exists() or not jar.is_file():
         sys.exit(__doc__)
-    if not all(version in ENDS or is_between(module, version) for version in versions):
+    if not all(version in ENDS or _is_known(module, version) for version in versions):
         sys.exit(__doc__)
     codes = {code for version in versions for code in check_version(module, version, jar)}
     sys.exit(1 if 1 in codes else max(codes))
+
+
+def _is_known(module, version):
+    """Can the module be checked with it? With an explicit loader also the newest checked Minecraft is right."""
+    minecraft, *explicit = version.split(":")
+    if not explicit:
+        return is_between(module, minecraft)
+    is_complete = all(explicit) and len(explicit) == (2 if module.runtime == "Fabric" else 1)
+    return is_complete and (is_between(module, minecraft) or minecraft == targets(module, "newest")[0].minecraft)
 
 
 def check_version(module, version, jar):
     """Return the exit codes for the targets of one end of the ranges or of one Minecraft."""
     if version in ENDS:
         return [check(target, jar) for target in targets(module, version)]
+    if ":" in version:
+        return [check(Target(module.runtime, *version.split(":")), jar)]
     try:
         target = newest_target(module, version)
         if target is None:

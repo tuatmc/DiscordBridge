@@ -21,6 +21,7 @@ from fake_discord import (CHANNEL_ID, CHANNEL_NAME, GATEWAY_HOST, IDENTIFY, INTE
 from fake_mojang import Mojang
 from inspection import CONFIGURED_LANGUAGE, config_problems, log_problems, token_problems
 from joining import join
+from networklog import NetworkLog
 from player import Player
 from program import Program
 from settings import PLAYER
@@ -40,6 +41,8 @@ class Play:
 
     def __init__(self, game, results: Path):
         self.game, self.results = game, results
+        self.network_log = NetworkLog(results / "network.log")
+        self._log = self.network_log.write
         self.directory = Path(game["server"])
         mojang = Mojang(Path(game["minecraft_directory"]), game["minecraft"])
         self.dialect = Dialect(game["runtime"], game["minecraft"], mojang.translations(LANGUAGE))
@@ -48,10 +51,6 @@ class Play:
         self.player = Player(game, results)
         self.server = None
         self.log_before_stop = None
-
-    def _log(self, message):
-        with (self.results / "network.log").open("a") as log:
-            log.write(f"{time.strftime('%H:%M:%S')} {message}\n")
 
     def problems(self):
         """Go through the steps. Those in the middle do not need each other."""
@@ -201,7 +200,7 @@ class Play:
         self._expect(self._of_player(f"{PLAYER} has made the advancement [{title}]!"))
 
     def die(self):
-        self.player.says("/kill")
+        self.player.says(self.dialect.kill)
         self._expect(self._of_player(self.dialect.killed(PLAYER)))
 
     def respawn(self):
@@ -261,7 +260,11 @@ class Play:
 
 
 def main():
-    problems = Play(json.loads(sys.argv[1]), Path(sys.argv[2])).problems()
+    play = Play(json.loads(sys.argv[1]), Path(sys.argv[2]))
+    try:
+        problems = play.problems()
+    finally:
+        play.network_log.close()
     print("\n".join(problems))
     sys.stdout.flush()
     os._exit(bool(problems))
