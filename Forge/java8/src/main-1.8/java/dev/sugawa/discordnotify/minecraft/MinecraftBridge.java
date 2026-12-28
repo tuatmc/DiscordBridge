@@ -19,7 +19,7 @@ import net.minecraft.util.IChatComponent;
 
 /**
  * Takes the events of the loader. Exceptions are logged and never stop Minecraft.
- * Everything but the constructor is called from the server thread.
+ * Everything is called from the server thread, except commands from RCON, which the game runs on the thread of RCON.
  */
 public final class MinecraftBridge {
     private final Path serverDirectory;

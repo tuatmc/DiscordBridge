@@ -40,9 +40,12 @@ public final class ForgeEvents {
         ChatComponentTranslation line = event.component;
         Object[] parts = line.getFormatArgs();
         boolean isUsual = line.getKey().equals("chat.type.text") && parts.length == 2;
-        return isUsual && parts[1] instanceof IChatComponent
-                ? (IChatComponent) parts[1]
-                : new ChatComponentText(event.message);
+        return isUsual ? toComponent(parts[1]) : new ChatComponentText(event.message);
+    }
+
+    /** Another mod can put plain text into the line. */
+    private static IChatComponent toComponent(Object part) {
+        return part instanceof IChatComponent ? (IChatComponent) part : new ChatComponentText(String.valueOf(part));
     }
 
     /** An achievement, before the game looks whether the player can get it. */

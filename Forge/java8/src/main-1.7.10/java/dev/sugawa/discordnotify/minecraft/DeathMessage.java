@@ -27,13 +27,15 @@ final class DeathMessage {
     /** The message with names of mobs that can be translated. Names that players gave to mobs stay. */
     IChatComponent translatable() {
         IChatComponent message = combat.func_151521_b();
-        return message instanceof ChatComponentTranslation ? withNames((ChatComponentTranslation) message) : message;
+        return message instanceof ChatComponentTranslation
+                ? withKeys((ChatComponentTranslation) message.createCopy())
+                : message;
     }
 
-    /** The first part is the player who died. */
-    private IChatComponent withNames(ChatComponentTranslation message) {
+    /** Changes only the names, so that text that other mods appended stays. The first part is the player who died. */
+    private IChatComponent withKeys(ChatComponentTranslation message) {
         Map<String, String> keys = keysOfNames();
-        Object[] parts = message.getFormatArgs().clone();
+        Object[] parts = message.getFormatArgs();
         for (int i = 1; i < parts.length; i++) {
             String key = parts[i] instanceof IChatComponent
                     ? keys.get(((IChatComponent) parts[i]).getUnformattedText())
@@ -42,7 +44,7 @@ final class DeathMessage {
                 parts[i] = new ChatComponentTranslation(key);
             }
         }
-        return new ChatComponentTranslation(message.getKey(), parts);
+        return message;
     }
 
     /** The translation keys of all who hurt the player, by the names in the language of the server. */
