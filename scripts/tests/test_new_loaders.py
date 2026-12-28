@@ -23,7 +23,8 @@ class NewLoaders(unittest.TestCase):
 
     def setUp(self):
         self.newest = dict(NEWEST)
-        self.properties = {"version": "2.0.0", "minecraftRange": "[1.20.5,1.21.10]", "loaderRange": "[20.5.0-beta,21.10.64]"}
+        ranges = {"minecraftRange": "[1.20.5,1.21.10]", "loaderRange": "[20.5.0-beta,21.10.64]"}
+        self.properties = {"version": "2.0.0", **ranges}
         self.module = Module("NeoForge", "1.20.5")
         self.replace(Module, "properties", self.properties)
         self.replace(targets, "releases", lambda: RELEASES)
