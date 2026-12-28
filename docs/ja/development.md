@@ -308,12 +308,13 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 | 状態 | 動き |
 | --- | --- |
 | `version`が公開済みの一番大きいタグより小さい | 失敗する |
-| `v<version>`のリリースが無い (Modのバージョンを上げた) | 新しく作り,全てのjarを載せてlatestにする. 前のバージョンのリリースはそのまま残り,もう更新しない |
+| `v<version>`のリリースが無い (Modのバージョンを上げた) | 新しく作り,全てのjarを載せる. 1.0.0以降はlatestにする. 前のバージョンのリリースはそのまま残り,もう更新しない |
 | ある | 作り直すjarを置き換え,要らないjarを消し,本文を書き直す. タグは最初の公開のまま動かさない |
 
 - 作り直すのは,本文の最後の行の「jarを作ったコミット」からの差を[テスト](#テスト)の表の「Releaseのjar」で合わせたモジュールと,リリースにjarが1つでないモジュール. そのコミットが読めないか,`main`の祖先でなければ全て
   - モジュールのjarは,前置き`discordbridge-<Modのバージョン>-<ローダー>-<Minecraft>-`で見分ける. 名前の残りは`gradle/mod.gradle.kts`だけが決める
-  - 作り直すものも消すものも無ければ,何もしない (docsだけの変更など)
+  - 作り直すものも消すものも無く,Pre-releaseの印も合っていれば,何もしない (docsだけの変更など)
+- 1.0.0より前のバージョンは開発版. リリースにPre-releaseの印を付け (latestにはならない),本文に開発中と書く. 1.0.0以降は印を外す. Discord Inc. と関係が無いことは常に本文に書く
 - 要らないjar (消したモジュール,古いローダー,古い名前のもの) と,前の実行の残り (`next-`で始まるもの,アップロードの途中のもの) は消す
 - 同じ名前のjarは,`next-<名前>`で上げてから古いものを消し,名前を変える. jarが無いのは入れ替える間だけ
 - ビルドと起動の確認は,作り直すモジュールだけ行う
@@ -332,7 +333,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 - 落ちたら,直して次のマージを待つか,`gh workflow run release.yml --ref main`. 本文が前のままなので,同じものを作り直す
 - `main`が先に進んでいたら何もしない. 後の実行が引き継ぐ. 同時には1つずつ動く
 - 新しく作るときは,同じタグのdraftを作り直す. 人が作ったものでも消える
-- 手元では`python3 scripts/release.py status` (と`plan`) で計画を見られる. `gh`で今のリリースを読む. `--release <ファイル>`で,`gh release view --json tagName,isDraft,body,assets`の結果を書き換えたものを渡せる. テストは`python3 -m unittest discover -s scripts` (`check`でも動く)
+- 手元では`python3 scripts/release.py status` (と`plan`) で計画を見られる. `gh`で今のリリースを読む. `--release <ファイル>`で,`gh release view --json tagName,isDraft,isPrerelease,body,assets`の結果を書き換えたものを渡せる. テストは`python3 -m unittest discover -s scripts` (`check`でも動く)
 
 ## ライセンス
 
