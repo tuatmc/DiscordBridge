@@ -1,0 +1,124 @@
+name: New Minecraft
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: new-minecraft
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  detect:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      runtime: ${{ steps.detect.outputs.runtime }}
+      version: ${{ steps.detect.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - id: detect
+        run: ./scripts/minecraft/detect.py | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  propose:
+    needs: detect
+    if: needs.detect.outputs.version != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      modules: ${{ steps.propose.outputs.modules }}
+      commit: ${{ steps.propose.outputs.commit }}
+      pull-request: ${{ steps.propose.outputs.pull-request }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - id: propose
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ./scripts/minecraft/propose.sh "$RUNTIME" "$VERSION" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME: ${{ needs.detect.outputs.runtime }}
+          VERSION: ${{ needs.detect.outputs.version }}
+
+  # CI of a PR opened with GITHUB_TOKEN waits for approval, so run the same checks here
+  check:
+    needs: [detect, propose]
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.propose.outputs.commit }}
+      modules: ${{ needs.propose.outputs.modules }}
+      minecraft: ${{ needs.detect.outputs.version }}
+    permissions:
+      contents: read
+      issues: write
+
+  merge:
+    needs: [detect, propose, check]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: minecraft/${{ needs.detect.outputs.runtime }}/${{ needs.detect.outputs.version }}
+      PULL_REQUEST: ${{ needs.propose.outputs.pull-request }}
+    steps:
+      # Merging the PR would go to another base if it was changed. Put the checked commit into main with an API that takes the base
+      - name: Merge the checked commit into main
+        run: |
+          current=$(gh pr view "$PULL_REQUEST" --json baseRefName,headRefOid,state --jq '"\(.baseRefName) \(.headRefOid) \(.state)"')
+          if [[ $current != "main $COMMIT OPEN" ]]; then
+            echo "::error::The pull request is not the one that was checked: $current"
+            exit 1
+          fi
+          gh api --silent "repos/$GH_REPO/merges" -f base=main -f head="$COMMIT" \
+            -f commit_message="Merge pull request #${PULL_REQUEST##*/} from $BRANCH"
+        env:
+          COMMIT: ${{ needs.propose.outputs.commit }}
+      # A push with GITHUB_TOKEN does not trigger Release
+      - name: Run the release
+        run: gh workflow run release.yml --ref main
+      # Deleting before GitHub marks the PR as merged would leave it just closed
+      - name: Delete the branch
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          until [ "$(gh pr view "$PULL_REQUEST" --json state --jq .state)" = MERGED ]; do sleep 3; done
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
+
+  # One run handles only one, so check for the rest next
+  next:
+    needs: [propose, merge]
+    if: ${{ !cancelled() && needs.propose.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # Without --ref, contents: read is needed to look up the default branch
+      - run: gh workflow run new-minecraft.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
