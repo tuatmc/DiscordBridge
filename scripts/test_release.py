@@ -21,9 +21,9 @@ def release(*assets, prerelease=True):
     return Release("v0.1.0", "", list(assets), prerelease)
 
 
-FORGE_JAR = asset("discordbridge-0.1.0-forge-26.4-67.0.6.jar")
-FORGE_NEXT_JAR = asset("discordbridge-0.1.0-forge-26.4.1-68.0.1.jar")
-NEOFORGE_JAR = asset("discordbridge-0.1.0-neoforge-26.4-26.4.0.34-beta.jar")
+FORGE_JAR = asset("discordnotify-0.1.0-forge-26.4-67.0.6.jar")
+FORGE_NEXT_JAR = asset("discordnotify-0.1.0-forge-26.4.1-68.0.1.jar")
+NEOFORGE_JAR = asset("discordnotify-0.1.0-neoforge-26.4-26.4.0.34-beta.jar")
 
 
 class JarPrefixTest(unittest.TestCase):
@@ -38,7 +38,7 @@ class JarPrefixTest(unittest.TestCase):
         self.assertEqual(jars_of(NEOFORGE, VERSION, assets), [NEOFORGE_JAR])
 
     def test_other_mod_version_and_old_name_do_not_match(self):
-        assets = [asset("discordbridge-0.2.0-forge-26.4-67.0.6.jar"), asset("discordbridge-forge-26.4-0.1.0.jar")]
+        assets = [asset("discordnotify-0.2.0-forge-26.4-67.0.6.jar"), asset("discordnotify-forge-26.4-0.1.0.jar")]
         self.assertEqual(jars_of(FORGE, VERSION, assets), [])
 
 
@@ -56,7 +56,7 @@ class UpdatePlanTest(unittest.TestCase):
         self.assertEqual(plan.build, [FORGE, NEOFORGE])
 
     def test_rebuilds_a_module_without_exactly_one_jar(self):
-        old_loader = asset("discordbridge-0.1.0-forge-26.4-67.0.5.jar")
+        old_loader = asset("discordnotify-0.1.0-forge-26.4-67.0.5.jar")
         self.assertEqual(self.plan(release(FORGE_JAR, old_loader, NEOFORGE_JAR)).build, [FORGE])
         self.assertEqual(self.plan(release(FORGE_JAR)).build, [NEOFORGE])
 

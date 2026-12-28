@@ -1,4 +1,4 @@
-# DiscordBridge
+# DiscordNotify
 
 Minecraft と Discord を連携させる Mod
 

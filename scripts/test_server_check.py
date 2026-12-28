@@ -11,12 +11,12 @@ from modules import Module
 from server_check import CheckFailed, find_jar
 
 FORGE = Module("Forge", "26.4")
-OLD_FORGE_JAR = "discordbridge-0.1.0-forge-26.4-67.0.9.jar"
-NEW_FORGE_JAR = "discordbridge-0.1.0-forge-26.4-67.0.10.jar"
+OLD_FORGE_JAR = "discordnotify-0.1.0-forge-26.4-67.0.9.jar"
+NEW_FORGE_JAR = "discordnotify-0.1.0-forge-26.4-67.0.10.jar"
 OTHERS = (
-    "discordbridge-0.1.0-forge-26.4.1-68.0.1.jar",
-    "discordbridge-0.1.0-neoforge-26.4-26.4.0.34-beta.jar",
-    "discordbridge-0.1.0-fabric-26.4-0.20.1-0.169.4.jar",
+    "discordnotify-0.1.0-forge-26.4.1-68.0.1.jar",
+    "discordnotify-0.1.0-neoforge-26.4-26.4.0.34-beta.jar",
+    "discordnotify-0.1.0-fabric-26.4-0.20.1-0.169.4.jar",
 )
 
 

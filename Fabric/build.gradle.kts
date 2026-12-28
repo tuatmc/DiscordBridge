@@ -36,7 +36,7 @@ subprojects {
 
     val main = the<SourceSetContainer>().named("main")
     val loom = the<LoomGradleExtensionAPI>()
-    loom.mods.register("discordbridge") { sourceSet(main.get()) }
+    loom.mods.register("discordnotify") { sourceSet(main.get()) }
 
     dependencies {
         val modImplementation = if (isObfuscated) "modImplementation" else "implementation"

@@ -25,11 +25,11 @@ abstract class GenerateModVersion : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val file = outputDirectory.file("dev/sugawa/discordbridge/ModVersion.java").get().asFile
+        val file = outputDirectory.file("dev/sugawa/discordnotify/ModVersion.java").get().asFile
         file.parentFile.mkdirs()
         file.writeText(
             """
-            package dev.sugawa.discordbridge;
+            package dev.sugawa.discordnotify;
 
             /** ビルド時に gradle.properties から作られる. */
             public final class ModVersion {

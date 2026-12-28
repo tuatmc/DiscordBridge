@@ -8,7 +8,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = "DiscordBridge"
+rootProject.name = "DiscordNotify"
 
 include("core")
 

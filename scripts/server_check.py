@@ -1,4 +1,4 @@
-"""専用サーバーにDiscordBridgeを入れて起動し, コマンドが動いて正常に止まるかを確かめる."""
+"""専用サーバーにDiscordNotifyを入れて起動し, コマンドが動いて正常に止まるかを確かめる."""
 
 import argparse
 import os
@@ -65,7 +65,7 @@ def find_module(name):
 
 def find_jar(module, libs=ROOT / "build" / "libs"):
     """jar名の残りの規則はGradleだけが決めるので, 当たったjarのうち一番新しいものを使う."""
-    pattern = f"discordbridge-*-{module.runtime.lower()}-{module.minecraft}-*.jar"
+    pattern = f"discordnotify-*-{module.runtime.lower()}-{module.minecraft}-*.jar"
     jars = list(libs.glob(pattern))
     if not jars:
         raise CheckFailed(f"build/libs/{pattern} が無い. 先にビルドするか --jar で指定する")
@@ -93,8 +93,8 @@ def check_console(console):
     console.wait_for("Done (", START_SECONDS)
     console.wait_for(NOT_CONNECTED, COMMAND_SECONDS)
     before_help = len(console.output())
-    console.send("discordbridge help")
-    console.wait_for("discordbridge reload", COMMAND_SECONDS, before_help)
+    console.send("discordnotify help")
+    console.wait_for("discordnotify reload", COMMAND_SECONDS, before_help)
     console.send("stop")
     wait_for_exit(console.process, STOP_SECONDS, "サーバー")
 

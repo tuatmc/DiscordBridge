@@ -46,7 +46,7 @@ class Loader(val key: String, val metadataName: String, val format: String) {
     val minimumKey = "$key.min"
 }
 
-val modId = "discordbridge"
+val modId = "discordnotify"
 val runtimeProject = parent!!
 val minecraftVersion = name
 val javaVersion = property("java-version").toString()

@@ -53,7 +53,7 @@ mise run test
 
 | ディレクトリ | あるもの |
 | --- | --- |
-| `core/src/main` | DiscordBridgeのコードでMinecraftを参照しない |
+| `core/src/main` | DiscordNotifyのコードでMinecraftを参照しない |
 | `core/src/minecraft` | Minecraftを参照して,ランタイムに触れないコードとリソース. |
 | `core/src/minecraft-<バージョン>` | 上のうち,そのMinecraftのバージョン以降で違うコードとリソース |
 | `<ランタイム>/src` | バージョンで変わらない,ランタイムに触れるコードとリソース. |
@@ -78,7 +78,7 @@ mise run test
 
 ### jarの名前とバージョン
 
-- jar名は`discordbridge-<Modのバージョン>-<ローダー>-<Minecraft>-<ローダーのバージョン>.jar` (例: `discordbridge-0.1.0-forge-26.3-66.1.12.jar`)
+- jar名は`discordnotify-<Modのバージョン>-<ローダー>-<Minecraft>-<ローダーのバージョン>.jar` (例: `discordnotify-0.1.0-forge-26.3-66.1.12.jar`)
 - jarの中の`version`は`<Modのバージョン>+<ローダー>-<Minecraft>-<ローダーのバージョン>` (例: `0.1.0+forge-26.3-66.1.12`). 名前との違いは区切りの`-`と`+`だけで,サーバーのMod一覧やログに出る
 - Modのバージョンはルートの`gradle.properties`の`version`. 名前の規則は`gradle/mod.gradle.kts`だけに書く
 - ローダーのバージョンは,ビルドに使うバージョン (`.min`でない) からMinecraftのバージョンを除いたもの
@@ -107,7 +107,7 @@ mise run test
 
 ### 共通のこと
 
-- mixinのクラスは`dev.sugawa.discordbridge.mixin`に置く. 設定ファイル (`discordbridge.mixins.json`) はビルド時に作るので書かない
+- mixinのクラスは`dev.sugawa.discordnotify.mixin`に置く. 設定ファイル (`discordnotify.mixins.json`) はビルド時に作るので書かない
 - 共有とバージョンのディレクトリの読み込みなど,ランタイムに共通のビルドの設定は`gradle/mod.gradle.kts`に置く
 - 共有するコードはJava 21の構文で書く
 - 共有するコードのテストは,重複して実行しないように,Fabricの一番新しいバージョンだけで動かす
@@ -140,8 +140,8 @@ mise run test
 - ローダーがベータ版のバージョンは,Releasesの表に書く
 - Fabric版はFabric APIが必要
 - サーバー専用のModで,クライアントに入れる必要はない
-- NeoForge 26.2 / 26.1.2 のサーバーは,Fabric APIを入れたクライアントが参加すると落ちることがある. NeoForge側の問題で,このModが無くても起こる. Modなしのクライアントでは,30回試して落ちなかった (条件は [#19](https://github.com/tuatmc/DiscordBridge/issues/19#issuecomment-7750016118))
-- NeoForge 26.4 (26.4.0.34-betaで確認) のサーバーは,Modなしのクライアントの参加を途中で切ることがある. サーバーは落ちず,入り直せば参加できる. NeoForge側の問題で,このModが無くても12回中6回起こった ([#79](https://github.com/tuatmc/DiscordBridge/issues/79))
+- NeoForge 26.2 / 26.1.2 のサーバーは,Fabric APIを入れたクライアントが参加すると落ちることがある. NeoForge側の問題で,このModが無くても起こる. Modなしのクライアントでは,30回試して落ちなかった (条件は [#19](https://github.com/tuatmc/DiscordNotify/issues/19#issuecomment-7750016118))
+- NeoForge 26.4 (26.4.0.34-betaで確認) のサーバーは,Modなしのクライアントの参加を途中で切ることがある. サーバーは落ちず,入り直せば参加できる. NeoForge側の問題で,このModが無くても12回中6回起こった ([#79](https://github.com/tuatmc/DiscordNotify/issues/79))
 
 ## 開発の流れ
 
@@ -312,7 +312,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 | ある | 作り直すjarを置き換え,要らないjarを消し,本文を書き直す. タグは最初の公開のまま動かさない |
 
 - 作り直すのは,本文の最後の行の「jarを作ったコミット」からの差を[テスト](#テスト)の表の「Releaseのjar」で合わせたモジュールと,リリースにjarが1つでないモジュール. そのコミットが読めないか,`main`の祖先でなければ全て
-  - モジュールのjarは,前置き`discordbridge-<Modのバージョン>-<ローダー>-<Minecraft>-`で見分ける. 名前の残りは`gradle/mod.gradle.kts`だけが決める
+  - モジュールのjarは,前置き`discordnotify-<Modのバージョン>-<ローダー>-<Minecraft>-`で見分ける. 名前の残りは`gradle/mod.gradle.kts`だけが決める
   - 作り直すものも消すものも無く,Pre-releaseの印も合っていれば,何もしない (docsだけの変更など)
 - 1.0.0より前のバージョンは開発版. リリースにPre-releaseの印を付け (latestにはならない),本文に開発中と書く. 1.0.0以降は印を外す. Discord Inc. と関係が無いことは常に本文に書く
 - 要らないjar (消したモジュール,古いローダー,古い名前のもの) と,前の実行の残り (`next-`で始まるもの,アップロードの途中のもの) は消す
@@ -348,7 +348,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 
 ### ModID
 
-- `discordbridge`
+- `discordnotify`
 
 ### Config
 
@@ -371,7 +371,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
   - NeoForgeの標準は置き換えて書くので,登録の前に`ModConfigSpec`で直して書き,標準には直させない
   - `.bak`はForge系の標準と同じ名前で作る.NeoForgeの標準のバックアップは,Modが先に補うと動かず,privateで呼べないので自前で作る.Fabricは作らない
 - どのランタイムでも,tomlとして読めないファイルは書き換えない
-  - 起動時は,理由と対処を表示してDiscordBridgeを始めない.Minecraftは動き続ける.ファイルを直して`reload`すれば始まる
+  - 起動時は,理由と対処を表示してDiscordNotifyを始めない.Minecraftは動き続ける.ファイルを直して`reload`すれば始まる
   - コマンドの実行時は,何も変えずにエラーを表示し,前の値を使い続ける
 - 値を変えるコマンドは,保存の直前にファイルを読み直し,対象の項目だけを変えて書く
   - 手で編集した内容を消さないため.読み直したほかの値も反映する
@@ -380,7 +380,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 
 ### 多言語
 
-- 専用サーバーのjarには英語の言語ファイルしかないので,死亡メッセージや進捗名の翻訳はDiscordBridgeが持つ
+- 専用サーバーのjarには英語の言語ファイルしかないので,死亡メッセージや進捗名の翻訳はDiscordNotifyが持つ
 - バニラの翻訳は,各バージョンのバニラのアセットの `language` の言語ファイルを,起動時と`language`が変わったときにMojangの配布元から取得して保存する
   - 取得が終わるまでと,取得できないときは en_us を使う
   - キャッシュをし, キャッシュがあれば取得せずにそれを使う
@@ -392,7 +392,7 @@ MendのRenovateで依存を更新する. 設定は`renovate.json`で,読まれ�
 - 翻訳が見つからないキーはen_usで表示する
 - Minecraftの言語は差し替えず,Discordに送る文字列だけをこの翻訳で組み立てる
 - `language`の値は,ファイル名に合わせて変換する (例: `ja-JP`は`ja_jp`)
-- DiscordBridgeの通知の文は,`config`を直接書き換える
+- DiscordNotifyの通知の文は,`config`を直接書き換える
 - 死亡の通知は,Minecraftの死亡メッセージ (`${deathMessage}`) をそのまま使う
 - サーバコンソールに出すエラーメッセージの言語はとりあえず英語
 
@@ -516,7 +516,7 @@ private static boolean isAlnum(char c) {
 ```toml
 [minecraft]
 language = "ja-JP" # Discordに通知するメッセージの言語 (例: `en-US`, `ja-JP`)
-op_permission = 3 # DiscordBridgeのコマンドを実行できるMinecraftのop権限のレベル (1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
+op_permission = 3 # DiscordNotifyのコマンドを実行できるMinecraftのop権限のレベル (1 モデレーター, 2 ゲームマスター, 3 管理者(default), 4 サーバーオーナー)
 allow_player_setup_bot_token = false # op_permissionを満たすプレイヤーが,コマンドでBotのトークンを設定,削除できるようにするか (trueにすると,プレイヤーのPCの`command_history.txt`にトークンが残る)
 
   [minecraft.player_join]
@@ -619,12 +619,12 @@ allow_player_setup_bot_token = false # op_permissionを満たすプレイヤー�
     '''
 
   [minecraft.botreload]
-    # DiscordBridgeの設定を再読み込みしたり,DiscordのBotのトークンを設定したときの通知
+    # DiscordNotifyの設定を再読み込みしたり,DiscordのBotのトークンを設定したときの通知
     enabled = true # 通知するか
     json = '''
     {
       "embeds": [{
-        "title": "DiscordBridgeの設定を再読み込みしました！ :repeat:",
+        "title": "DiscordNotifyの設定を再読み込みしました！ :repeat:",
         "color": 0
       }]
     }
@@ -662,22 +662,22 @@ ignore_bot = true # DiscordのBotのメッセージを無視するか
 
 ### 一覧
 
-- `discordbridge help` DiscordBridgeのコマンド一覧を表示する
-- `discordbridge help <command>` DiscordBridgeのコマンドの使い方を表示する
-- `discordbridge language <language>` Discordに通知する死亡メッセージと進捗名の言語を設定する
-- `discordbridge bottoken set <token>` DiscordのBotのトークンを設定する
-- `discordbridge bottoken remove` DiscordのBotのトークンを削除する
-- `discordbridge channel set <channel_id>` Discordの通知先のチャンネルIDを設定する
-- `discordbridge channel get` Discordの通知先のチャンネルIDとチャンネル名を表示する
-- `discordbridge channel remove` Discordの通知先のチャンネルIDを削除
-- `discordbridge reload` DiscordBridgeの設定を再読み込みする
-- `discordbridge message <type> [enable|disable]` Discordに通知するメッセージの種類を有効/無効にする
-  - `discordbridge message player_join [enable|disable]` サーバーに参加したときの通知を有効/無効にする
-  - `discordbridge message player_leave [enable|disable]` サーバーから退出したときの通知を有効/無効にする
-  - `discordbridge message chat [enable|disable]` チャットメッセージの通知を有効/無効にする
-  - `discordbridge message advancement [enable|disable]` 進捗を達成したときの通知を有効/無効にする
-  - `discordbridge message death [enable|disable]` 死亡したときの通知を有効/無効にする
-  - `discordbridge message botreload [enable|disable]` DiscordBridgeの設定を再読み込みしたときの通知を有効/無効にする
-  - `discordbridge message server_start [enable|disable]` サーバーが起動したときの通知を有効/無効にする
-  - `discordbridge message server_stop [enable|disable]` サーバーが停止したときの通知を有効/無効にする
-  - `discordbridge message discordchat [enable|disable]` DiscordのチャットメッセージをMinecraftに送る通知を有効/無効にする
+- `discordnotify help` DiscordNotifyのコマンド一覧を表示する
+- `discordnotify help <command>` DiscordNotifyのコマンドの使い方を表示する
+- `discordnotify language <language>` Discordに通知する死亡メッセージと進捗名の言語を設定する
+- `discordnotify bottoken set <token>` DiscordのBotのトークンを設定する
+- `discordnotify bottoken remove` DiscordのBotのトークンを削除する
+- `discordnotify channel set <channel_id>` Discordの通知先のチャンネルIDを設定する
+- `discordnotify channel get` Discordの通知先のチャンネルIDとチャンネル名を表示する
+- `discordnotify channel remove` Discordの通知先のチャンネルIDを削除
+- `discordnotify reload` DiscordNotifyの設定を再読み込みする
+- `discordnotify message <type> [enable|disable]` Discordに通知するメッセージの種類を有効/無効にする
+  - `discordnotify message player_join [enable|disable]` サーバーに参加したときの通知を有効/無効にする
+  - `discordnotify message player_leave [enable|disable]` サーバーから退出したときの通知を有効/無効にする
+  - `discordnotify message chat [enable|disable]` チャットメッセージの通知を有効/無効にする
+  - `discordnotify message advancement [enable|disable]` 進捗を達成したときの通知を有効/無効にする
+  - `discordnotify message death [enable|disable]` 死亡したときの通知を有効/無効にする
+  - `discordnotify message botreload [enable|disable]` DiscordNotifyの設定を再読み込みしたときの通知を有効/無効にする
+  - `discordnotify message server_start [enable|disable]` サーバーが起動したときの通知を有効/無効にする
+  - `discordnotify message server_stop [enable|disable]` サーバーが停止したときの通知を有効/無効にする
+  - `discordnotify message discordchat [enable|disable]` DiscordのチャットメッセージをMinecraftに送る通知を有効/無効にする

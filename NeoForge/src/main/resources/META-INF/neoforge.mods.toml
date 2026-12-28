@@ -3,24 +3,24 @@ loaderVersion = "[1,)"
 license = "MIT"
 
 [[mods]]
-modId = "discordbridge"
+modId = "discordnotify"
 version = "${version}"
-displayName = "DiscordBridge"
+displayName = "DiscordNotify"
 authors = "sugawa"
-displayURL = "https://github.com/tuatmc/DiscordBridge"
+displayURL = "https://github.com/tuatmc/DiscordNotify"
 description = "Connects a Minecraft server with Discord."
 
 [[mixins]]
-config = "discordbridge.mixins.json"
+config = "discordnotify.mixins.json"
 
-[[dependencies.discordbridge]]
+[[dependencies.discordnotify]]
 modId = "neoforge"
 type = "required"
 versionRange = "[${neoforge},)"
 ordering = "NONE"
 side = "SERVER"
 
-[[dependencies.discordbridge]]
+[[dependencies.discordnotify]]
 modId = "minecraft"
 type = "required"
 versionRange = "[${minecraft}]"
