@@ -1,5 +1,6 @@
 """Plays Minecraft without the mod, through the screen and the keyboard."""
 
+import itertools
 import re
 import time
 from pathlib import Path
@@ -13,7 +14,8 @@ from waiting import wait
 CHAT_FIELD, ABOVE_CHAT_FIELD = (10, HEIGHT - 26, 200, HEIGHT - 6), (10, HEIGHT - 56, 200, HEIGHT - 34)
 # Opens the list of servers in the title screen, and after a lost connection
 LIST_BUTTON = (427, 280)
-FIRST_SERVER = (308, 118)
+# Forge for 1.7.10 has it lower
+FIRST_SERVER = ((308, 118), (308, 160))
 JOIN_BUTTON = (218, 395)
 RESPAWN_BUTTON = (427, 284)
 # The title screen comes a moment after this. Before it, some versions crash on a click, or when they join
@@ -41,11 +43,12 @@ class Player:
     def joins(self):
         """Choose the server in the list. The clicks do nothing where there is no button."""
         connections = self._connections()
+        servers = itertools.cycle(FIRST_SERVER)
 
         def connects():
             if not self._client.has(LOADED):
                 return False
-            for place in (LIST_BUTTON, FIRST_SERVER, JOIN_BUTTON):
+            for place in (LIST_BUTTON, next(servers), JOIN_BUTTON):
                 self.screen.click(*place)
                 time.sleep(0.5)
             return wait(lambda: self._connections() > connections, 3)
@@ -76,6 +79,10 @@ class Player:
         return wait(self._has_open_chat, 3)
 
     def _has_open_chat(self):
+        """Look twice, because the screen can show parts of two pictures while it changes."""
+        return self._shows_chat_field() and not time.sleep(0.2) and self._shows_chat_field()
+
+    def _shows_chat_field(self):
         return self.screen.brightness(*CHAT_FIELD) < self.screen.brightness(*ABOVE_CHAT_FIELD) * 0.7
 
     def respawns(self):
