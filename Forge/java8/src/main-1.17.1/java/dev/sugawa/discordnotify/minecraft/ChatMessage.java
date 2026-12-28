@@ -10,14 +10,14 @@ final class ChatMessage {
 
     private ChatMessage() {}
 
-    /** The message as other mods left it, or what the player typed if a mod gave the line another form. */
-    static Component in(Component line, String typed) {
+    /** The message as other mods left it. If one gave the line another form, the whole line, because it may be censored. */
+    static Component in(Component line) {
         if (line instanceof TranslatableComponent translation
                 && translation.getKey().equals(LINE_KEY)
                 && translation.getArgs().length == 2) {
             return toComponent(translation.getArgs()[1]);
         }
-        return new TextComponent(typed);
+        return line;
     }
 
     private static Component toComponent(Object argument) {

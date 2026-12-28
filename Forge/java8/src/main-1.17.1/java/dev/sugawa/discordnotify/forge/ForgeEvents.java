@@ -56,7 +56,7 @@ final class ForgeEvents {
         BUS.addListener(
                 EventPriority.LOWEST,
                 false,
-                (ServerChatEvent event) -> bridge.onChat(event.getPlayer(), event.getComponent(), event.getMessage()));
+                (ServerChatEvent event) -> bridge.onChat(event.getPlayer(), event.getComponent()));
         BUS.addListener(EventPriority.LOWEST, false, (LivingDeathEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 bridge.onDeath(player);

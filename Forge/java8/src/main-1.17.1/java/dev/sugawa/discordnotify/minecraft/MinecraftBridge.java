@@ -63,11 +63,11 @@ public final class MinecraftBridge {
         EventGuard.run("handle a player leave", () -> bridge.playerLeft(toPlayerInfo(player)));
     }
 
-    /** A line of the chat, and what the player typed. */
-    public void onChat(ServerPlayer player, Component line, String typed) {
+    /** A line of the chat, with the name of the player. */
+    public void onChat(ServerPlayer player, Component line) {
         EventGuard.run(
                 "handle a chat message",
-                () -> bridge.playerChatted(toPlayerInfo(player), render(ChatMessage.in(line, typed))));
+                () -> bridge.playerChatted(toPlayerInfo(player), render(ChatMessage.in(line))));
     }
 
     /**
