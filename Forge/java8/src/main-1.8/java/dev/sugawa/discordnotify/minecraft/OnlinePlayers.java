@@ -1,6 +1,8 @@
 package dev.sugawa.discordnotify.minecraft;
 
+import java.util.UUID;
 import net.minecraft.command.ICommandSender;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 
 /** The players of the server. */
@@ -15,5 +17,10 @@ final class OnlinePlayers {
     /** Is it a player who is online? False for fake players of mods. */
     boolean isOnline(ICommandSender sender) {
         return server.getConfigurationManager().playerEntityList.contains(sender);
+    }
+
+    /** The online player with this UUID. Null if there is none. */
+    EntityPlayerMP find(UUID uuid) {
+        return server.getConfigurationManager().getPlayerByUUID(uuid);
     }
 }

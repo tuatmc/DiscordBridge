@@ -67,11 +67,15 @@ public final class MinecraftBridge {
         EventGuard.run("handle a chat message", () -> bridge.playerChatted(toPlayerInfo(player), render(message)));
     }
 
-    /** A new achievement or an announced advancement. Ignores fake players, who are not online. */
+    /**
+     * A new achievement or an announced advancement.
+     * Fake players share the progress of the online player with their UUID. Others are ignored.
+     */
     public void onAdvancement(EntityPlayerMP player, ITextComponent title) {
         EventGuard.run("handle an advancement", () -> {
-            if (server.players().isOnline(player)) {
-                bridge.advancementEarned(toPlayerInfo(player), render(title));
+            EntityPlayerMP online = server.players().find(player.getUniqueID());
+            if (online != null) {
+                bridge.advancementEarned(toPlayerInfo(online), render(title));
             }
         });
     }
