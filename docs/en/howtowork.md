@@ -125,7 +125,7 @@ Up to Minecraft 1.18.2, the event has the whole line, as the players see it.
 | Line | Sent to Discord |
 | --- | --- |
 | Cancelled or removed | Nothing |
-| The usual form (`chat.type.text` with a name and a text) | The text, as the other mod left it |
+| The usual form (`chat.type.text` with a name and a text, and nothing after it) | The text, as the other mod left it |
 | Any other form | The whole line |
 
 So Discord never gets text that the players did not see. From 1.19, the text is separate from the name, and it is sent as the other mod left it.
