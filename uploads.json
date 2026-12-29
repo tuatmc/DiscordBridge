@@ -11,5 +11,6 @@
   "Fabric/1.16": {"version": "1.0.0", "file": 10710709},
   "Forge/1.16.1": {"version": "1.0.0", "file": 10710715},
   "Forge/1.17.1": {"version": "1.0.0", "file": 10710720},
-  "Fabric/1.19": {"version": "1.0.0", "file": 10710727}
+  "Fabric/1.19": {"version": "1.0.0", "file": 10710727},
+  "Forge/1.19": {"version": "1.0.0", "sent": "2026-12-29T15:13:12Z", "before": null}
 }
