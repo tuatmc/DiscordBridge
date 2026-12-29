@@ -3,6 +3,7 @@ package dev.sugawa.discordnotify.minecraft;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import dev.sugawa.discordnotify.command.CommandResult;
+import dev.sugawa.discordnotify.command.legacy.MessageFreeError;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -57,17 +58,9 @@ final class CommandRunner {
         try {
             return allows(source) ? refusal.apply(source).orElseGet(() -> action.apply(context)) : DENIED;
         } catch (Exception | LinkageError e) {
-            LOGGER.error("A discordnotify command failed", withoutMessages(e));
+            LOGGER.error("A discordnotify command failed", MessageFreeError.of(e));
             return CRASHED;
         }
-    }
-
-    /** Keeps only the types and the places, because the messages of exceptions can contain the token. */
-    private static Throwable withoutMessages(Throwable error) {
-        Throwable cause = error.getCause() == null ? null : withoutMessages(error.getCause());
-        Throwable safe = new Throwable(error.getClass().getName(), cause);
-        safe.setStackTrace(error.getStackTrace());
-        return safe;
     }
 
     /** Sends all lines at once, because RCON joins separate messages without a line break. */
