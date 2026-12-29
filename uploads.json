@@ -25,5 +25,6 @@
   "Fabric/26.1": {"version": "2.0.0", "file": 10710837},
   "Forge/26.1": {"version": "2.0.0", "file": 10710852},
   "Fabric/26.4": {"version": "2.0.0", "file": 10710860},
-  "Forge/26.4": {"version": "2.0.0", "file": 10710864}
+  "Forge/26.4": {"version": "2.0.0", "file": 10710864},
+  "NeoForge/26.4": {"version": "2.0.0", "sent": "2026-12-29T15:18:13Z", "before": null}
 }
