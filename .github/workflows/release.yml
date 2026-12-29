@@ -1,0 +1,215 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      jars:
+        description: >-
+          Jars that are missing on CurseForge although an earlier run should have uploaded them, such as "Forge:26.4
+          Fabric:26.4", or "java8 java21" for all. Look at the Files tab there first. Without this, nothing is uploaded
+        type: string
+
+permissions:
+  contents: read
+
+# The default cancels a waiting run when another one starts to wait
+concurrency:
+  group: release
+  queue: max
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  merge-into-dev:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Merge main into dev
+        run: |
+          if ! gh api --silent "repos/$GITHUB_REPOSITORY/merges" -f base=dev -f head="$GITHUB_SHA" -f commit_message="Merge main into dev"; then
+            echo "::error::Could not merge main into dev. On HTTP 403, call the same API with your own token that can change workflows. On HTTP 409 (conflict), merge main into a branch from dev and open a pull request to dev."
+            exit 1
+          fi
+
+  select:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.select.outputs.modules }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: select
+        run: |
+          modules=$(if [ -n "$JARS" ]; then ./scripts/minecraft/changed.py --named "$JARS"; fi)
+          echo "modules=$modules" | tee -a "$GITHUB_OUTPUT"
+        env:
+          JARS: ${{ inputs.jars }}
+
+  build:
+    needs: select
+    uses: ./.github/workflows/build.yml
+    with:
+      modules: ${{ needs.select.outputs.modules }}
+
+  # scripts/curseforge/history.py finds this job by its name.
+  # A run that planned its uploads is the only one that does them
+  plan:
+    needs: build
+    name: Plan the uploads
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      uploads: ${{ steps.plan.outputs.uploads }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        run: |
+          uploads=$(./scripts/curseforge/plan.py --release "$JARS")
+          echo "uploads=$uploads" >> "$GITHUB_OUTPUT"
+          ./scripts/curseforge/table.py <<< "$uploads" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JARS: ${{ inputs.jars }}
+
+  check-uploads:
+    needs: plan
+    if: needs.plan.outputs.uploads != '[]'
+    name: Check the uploads
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment:
+      name: curseforge
+      deployment: false
+    outputs:
+      uploads: ${{ steps.prepare.outputs.uploads }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: jar-*
+          merge-multiple: true
+          path: jars
+      # A job that reaches its limit counts as cancelled
+      - id: prepare
+        timeout-minutes: 7
+        run: |
+          echo "::notice::Project ID on CurseForge: $CURSEFORGE_PROJECT_ID"
+          uploads=$(./scripts/curseforge/prepare.py jars <<< "$UPLOADS")
+          echo "uploads=$uploads" | tee -a "$GITHUB_OUTPUT"
+        env:
+          UPLOADS: ${{ needs.plan.outputs.uploads }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+      - if: failure() || cancelled()
+        name: Say how to go on
+        run: |
+          echo "::error::Nothing was uploaded, and no later run uploads these jars by itself. Fix the cause, then press \"Re-run failed jobs\" in this run within 30 days. If that is not possible, run Release by hand on main with these jars in the field jars, or \"java8 java21\" for all."
+
+  # One job for each jar, so that "Re-run failed jobs" uploads only what is missing. The first jar that is not stored
+  # stops the others, because the cause is probably the same, such as a wrong project
+  upload:
+    needs: check-uploads
+    name: Upload ${{ matrix.jar }}
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.check-uploads.outputs.uploads) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    environment:
+      name: curseforge
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: jars
+      # Nothing is sent if the record on the branch curseforge-files cannot be read or written
+      - id: claim
+        name: Record that the jar is sent, unless it was sent before
+        run: ./scripts/curseforge/record.py claim "$JAR" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JAR: ${{ matrix.jar }}
+      - id: send
+        if: steps.claim.outputs.result == 'send'
+        name: Send the jar
+        run: ./scripts/curseforge/send.py "jars/$JAR" | tee -a "$GITHUB_OUTPUT"
+        env:
+          JAR: ${{ matrix.jar }}
+          METADATA: ${{ toJSON(matrix.metadata) }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+      # Only an unclear result fails the step before
+      - if: steps.send.outputs.result == 'not stored'
+        name: Fail if CurseForge did not get the jar
+        run: |
+          ./scripts/curseforge/record.py refused "$JAR" || echo "::error::The record could not be changed, so the jar counts as unclear."
+          echo "::error::CurseForge did not store the jar. The step before shows its answer. \"Re-run failed jobs\" sends it again."
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JAR: ${{ matrix.jar }}
+      # The jar is stored by now, so a failure here must not count as a failed upload
+      - if: steps.send.outputs.result == 'stored'
+        name: Record that the jar is stored
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ./scripts/curseforge/record.py stored "$JAR" "$FILE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JAR: ${{ matrix.jar }}
+          FILE: ${{ steps.send.outputs.file }}
+      - if: steps.send.outputs.result == 'stored'
+        name: Keep the file ID
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ./scripts/curseforge/keep.py "$JAR" "$FILE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JAR: ${{ matrix.jar }}
+          FILE: ${{ steps.send.outputs.file }}
+          MINECRAFT: ${{ toJSON(matrix.minecraft) }}
+
+  # An unclear jar only fails its own job in the attempt that sent it, so that a re-run gets to the other jars
+  unclear:
+    needs: [check-uploads, upload]
+    if: ${{ always() && needs.upload.result != 'skipped' }}
+    name: Look for unclear uploads
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/curseforge/record.py unclear <<< "$UPLOADS"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOADS: ${{ needs.check-uploads.outputs.uploads }}

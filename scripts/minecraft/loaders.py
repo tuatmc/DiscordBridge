@@ -11,8 +11,8 @@ FABRIC_META = "https://meta.fabricmc.net/v2/versions"
 FABRIC_API = "https://api.modrinth.com/v2/project/fabric-api/version?include_changelog=false&game_versions=%5B%22{}%22%5D"
 FORGE = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"
 NEOFORGE = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml"
-# 68.0.2, 26.4.1.5-beta and 0.170.1+26.4.1
-VERSION = re.compile(r"[0-9]+(\.[0-9]+)+(-beta|\+[0-9]+(\.[0-9]+)+)?")
+# 68.0.2, 26.4.1.5-beta, 0.170.1+26.4.1, 0.3.0-pre+build.157a and 0.25.0+build.415-1.16
+VERSION = re.compile(r"[0-9]+(\.[0-9]+)+(-beta|(-pre)?(\+build\.[0-9]+a?)?([+-][0-9]+(\.[0-9]+)+)?)")
 
 
 @dataclass(frozen=True)
@@ -46,10 +46,20 @@ def _fabric(minecraft):
 
 def _fabric_api(minecraft):
     """Snapshot builds use the same version form, so pick only those that name the release."""
+    entries = download_json(FABRIC_API.format(minecraft))
+    if parse(minecraft) < (1, 19):
+        return _old_fabric_api(entries)
     suffix = f"+{minecraft}"
-    versions = [entry["version_number"] for entry in download_json(FABRIC_API.format(minecraft))]
+    versions = [entry["version_number"] for entry in entries]
     supported = [v for v in versions if re.fullmatch(r"[\d.]+" + re.escape(suffix), v)]
     return max(supported, key=lambda v: parse(v.removesuffix(suffix)), default=None)
+
+
+def _old_fabric_api(entries):
+    """Many versions do not name their release, and their forms cannot be compared. All snapshots are over."""
+    released = [entry for entry in entries if entry["version_type"] == "release"]
+    newest = max(released, key=lambda entry: entry["date_published"], default=None)
+    return newest and newest["version_number"]
 
 
 def _forge(minecraft):
