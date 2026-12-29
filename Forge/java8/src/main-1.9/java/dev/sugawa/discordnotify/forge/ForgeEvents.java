@@ -51,7 +51,10 @@ public final class ForgeEvents {
         }
     }
 
-    /** Only the text of the usual line, which also has the name of the player. The whole line if another mod changed its form. */
+    /**
+     * Only the text of the usual line, which also has the name of the player.
+     * The whole line if another mod changed its form or appended text.
+     */
     private static ITextComponent messageIn(ServerChatEvent event) {
         ITextComponent line = event.getComponent();
         return line instanceof TextComponentTranslation && isUsual((TextComponentTranslation) line)
@@ -60,7 +63,9 @@ public final class ForgeEvents {
     }
 
     private static boolean isUsual(TextComponentTranslation line) {
-        return line.getKey().equals("chat.type.text") && line.getFormatArgs().length == 2;
+        return line.getKey().equals("chat.type.text")
+                && line.getFormatArgs().length == 2
+                && line.getSiblings().isEmpty();
     }
 
     /** Another mod can put plain text into the line. */
