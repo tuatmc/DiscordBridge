@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(value = ServerGamePacketListenerImpl.class, priority = 1)
 abstract class ServerGamePacketListenerMixin {
-    /** From 1.16.4 on, handleChat passes the text to this method, which has no name in the oldest version. */
+    /** The second handleChat, from 1.16.4 on. The mappings of the oldest version have no name for it. */
     private static final String HANDLE_CHAT_TEXT = "method_31286";
 
     /** The player of this connection. */
@@ -24,7 +24,7 @@ abstract class ServerGamePacketListenerMixin {
     public ServerPlayer player;
 
     @Inject(
-            method = {"handleChat", HANDLE_CHAT_TEXT},
+            method = {"handleChat*", HANDLE_CHAT_TEXT},
             at = @At(value = "CONSTANT", args = "stringValue=chat.type.text"))
     private void discordnotify$startChat(CallbackInfo callback) {
         PlayerAction.CHAT.start(player);
