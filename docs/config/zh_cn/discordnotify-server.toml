@@ -1,0 +1,140 @@
+[minecraft]
+  # 发送到 Discord 的消息所使用的语言（例如 `zh-CN`、`zh-TW`）
+  language = "zh-CN"
+  # 执行 DiscordNotify 命令所需的 Minecraft 管理员（OP）权限等级（1：协管员，2：游戏管理员，3：管理员（默认），4：所有者）
+  op_permission = 3
+  # 是否允许满足 op_permission 的玩家使用命令设置和移除 Discord 机器人的令牌（设为 true 时，玩家输入的令牌会保留在其电脑上的 `command_history.txt` 中）
+  allow_player_setup_bot_token = false
+
+  # 玩家加入服务器时的通知
+  [minecraft.player_join]
+    # 是否发送此通知
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName}加入了服务器！",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 3270169
+  }]
+}
+'''
+
+  # 玩家退出服务器时的通知
+  [minecraft.player_leave]
+    # 是否发送此通知
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName}退出了服务器！",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 15476519
+  }]
+}
+'''
+
+  # 聊天消息的通知
+  [minecraft.chat]
+    # 是否发送此通知
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName}",
+      "icon_url": "${avatarUrl}"
+    },
+    "description": "${message}"
+  }]
+}
+'''
+
+  # 玩家取得进度时的通知
+  [minecraft.advancement]
+    # 是否发送此通知
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName}取得了进度[${advancementTitle}]！",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 16116070
+  }]
+}
+'''
+
+  # 玩家死亡时的通知
+  [minecraft.death]
+    # 是否发送此通知
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${deathMessage}",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 0
+  }]
+}
+'''
+
+  # 服务器启动时的通知
+  [minecraft.server_start]
+    # 是否发送此通知
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "服务器已启动！ :white_check_mark:",
+    "color": 3270169
+  }]
+}
+'''
+
+  # 服务器关闭时的通知
+  [minecraft.server_stop]
+    # 是否发送此通知
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "服务器已关闭！ :x:",
+    "color": 15476519
+  }]
+}
+'''
+
+  # 重新加载 DiscordNotify 的设置或设置 Discord 机器人的令牌时的通知
+  [minecraft.botreload]
+    # 是否发送此通知
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "已重新加载DiscordNotify的设置！ :repeat:",
+    "color": 0
+  }]
+}
+'''
+
+[discord]
+  # Discord 机器人的令牌
+  bot_token = ""
+  # 接收通知的 Discord 频道的 ID
+  channel_id = ""
+  # 是否忽略 Discord 机器人发送的消息
+  ignore_bot = true
+
+  [discord.chat]
+    # 是否将 Discord 的消息发送到 Minecraft
+    enabled = true
+    # 发送到 Minecraft 的聊天消息的格式
+    format = "<${displayName}> ${message}"

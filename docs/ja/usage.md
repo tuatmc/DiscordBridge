@@ -129,7 +129,7 @@ discordnotify channel set <channel_id>
 4. 死亡メッセージと進捗名を日本語にするには,`discordnotify language ja-JP` を実行します
 
 - [設定ファイル](#設定ファイル) に値を書いて `discordnotify reload` を実行してもかまいません
-- 通知のほかの文は設定ファイルにあります.日本語にするには,[日本語の例](../config/ja_jp.toml) を使ってください
+- 通知のほかの文は設定ファイルにあります.日本語にするには,[例](#8つの言語の例) の日本語のファイルを使ってください
 
 ## コマンド
 
@@ -154,7 +154,7 @@ discordnotify channel set <channel_id>
 
 ## 設定ファイル
 
-サーバーのフォルダの `config/discordnotify-server.toml` です.編集したら `discordnotify reload` を実行してください.デフォルトの値は [`en_us.toml`](../config/en_us.toml) にあります.
+サーバーのフォルダの `config/discordnotify-server.toml` です.編集したら `discordnotify reload` を実行してください.デフォルトの値は [英語の例](../config/en_us/discordnotify-server.toml) にあります.
 
 | 名前 | デフォルト | 説明 |
 | --- | --- | --- |
@@ -168,6 +168,28 @@ discordnotify channel set <channel_id>
 | `discord.ignore_bot` | `true` | ほかのBotとWebhookのメッセージを無視するか.自分のメッセージはいつも無視する |
 | `discord.chat.enabled` | `true` | DiscordのメッセージをMinecraftに送るか |
 | `discord.chat.format` | `"<${displayName}> ${message}"` | Minecraftでの表示の形 |
+
+### 8つの言語の例
+
+どのファイルも,デフォルトの値が全て書かれた設定ファイルです.`language`,通知の文,コメントがその言語になっています.
+
+| 言語 | ファイル |
+| --- | --- |
+| 英語 (English) | [`en_us`](../config/en_us/discordnotify-server.toml) |
+| 簡体字中国語 (简体中文) | [`zh_cn`](../config/zh_cn/discordnotify-server.toml) |
+| スペイン語 (Español) | [`es_es`](../config/es_es/discordnotify-server.toml) |
+| ブラジルポルトガル語 (Português) | [`pt_br`](../config/pt_br/discordnotify-server.toml) |
+| ロシア語 (Русский) | [`ru_ru`](../config/ru_ru/discordnotify-server.toml) |
+| ドイツ語 (Deutsch) | [`de_de`](../config/de_de/discordnotify-server.toml) |
+| 日本語 | [`ja_jp`](../config/ja_jp/discordnotify-server.toml) |
+| フランス語 (Français) | [`fr_fr`](../config/fr_fr/discordnotify-server.toml) |
+
+1. サーバーに `config/discordnotify-server.toml` がもうあれば,`bot_token` と `channel_id`,ほかに変えた値を控えます.このファイルは例に置き換わります
+2. 例を,サーバーのフォルダの `config/discordnotify-server.toml` にコピーします
+3. `bot_token` と `channel_id` を書きます
+4. サーバーを起動します.動いていれば,`discordnotify reload` を実行します
+
+- Minecraft 1.20.5以降のForgeとNeoForgeでは,ファイルを読んだときにコメントが英語になります.通知の文は変わりません
 
 ### 通知
 

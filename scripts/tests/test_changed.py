@@ -37,8 +37,9 @@ class AffectedModules(unittest.TestCase):
                 self.assertEqual(expected, [module for module in MODULES if affects(file, module)])
 
     def test_files_that_no_jar_needs_build_nothing(self):
-        for file in ("core/shared/src/test/java/A.java", "docs/config/ja_jp.toml", "scripts/minecraft/raise.py",
-                     "config/checkstyle/checkstyle.xml", ".github/workflows/ci.yml", "Readme.md"):
+        for file in ("core/shared/src/test/java/A.java", "docs/config/ja_jp/discordnotify-server.toml",
+                     "scripts/minecraft/raise.py", "config/checkstyle/checkstyle.xml", ".github/workflows/ci.yml",
+                     "Readme.md"):
             with self.subTest(file):
                 self.assertTrue(UNRELATED.match(file))
 

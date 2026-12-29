@@ -27,6 +27,6 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
-    // JaConfigExampleTest reads this file
-    inputs.file(rootProject.file("docs/config/ja_jp.toml")).withPathSensitivity(PathSensitivity.RELATIVE)
+    // ConfigExamplesTest reads these files
+    inputs.dir(rootProject.file("docs/config")).withPathSensitivity(PathSensitivity.RELATIVE)
 }

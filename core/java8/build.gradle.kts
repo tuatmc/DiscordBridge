@@ -29,8 +29,8 @@ tasks.withType<JavaCompile>().configureEach {
 fun Test.runOn(version: Int) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(version) }
     useJUnitPlatform()
-    // JaConfigExampleTest reads this file
-    inputs.file(rootProject.file("docs/config/ja_jp.toml")).withPathSensitivity(PathSensitivity.RELATIVE)
+    // ConfigExamplesTest reads these files
+    inputs.dir(rootProject.file("docs/config")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.test { runOn(8) }

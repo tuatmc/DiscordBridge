@@ -129,7 +129,7 @@ discordnotify channel set <channel_id>
 4. To get the death messages and the names of advancements in another language, set it. Example: `discordnotify language ja-JP`
 
 - You can also write the values into the [config file](#config) and then run `discordnotify reload`
-- The other texts of the notifications are in the config file. The [Japanese example](../config/ja_jp.toml) has them in Japanese
+- The other texts of the notifications are in the config file. To have them in another language, use one of the [examples](#examples-in-eight-languages)
 
 ## Commands
 
@@ -154,7 +154,7 @@ In the console without `/`, in the game with `/`. In the game, you need the perm
 
 ## Config
 
-The file is `config/discordnotify-server.toml` in the folder of the server. Run `discordnotify reload` after you have edited it. [`en_us.toml`](../config/en_us.toml) has the default values.
+The file is `config/discordnotify-server.toml` in the folder of the server. Run `discordnotify reload` after you have edited it. The [English example](../config/en_us/discordnotify-server.toml) has the default values.
 
 | Name | Default | Description |
 | --- | --- | --- |
@@ -168,6 +168,28 @@ The file is `config/discordnotify-server.toml` in the folder of the server. Run 
 | `discord.ignore_bot` | `true` | Whether to ignore the messages of other bots and webhooks. The own messages are always ignored |
 | `discord.chat.enabled` | `true` | Whether to send the messages of Discord to Minecraft |
 | `discord.chat.format` | `"<${displayName}> ${message}"` | How they look in Minecraft |
+
+### Examples in eight languages
+
+Each file is a complete config with the default values. `language`, the texts of the notifications and the comments are in its language.
+
+| Language | File |
+| --- | --- |
+| English | [`en_us`](../config/en_us/discordnotify-server.toml) |
+| Simplified Chinese (简体中文) | [`zh_cn`](../config/zh_cn/discordnotify-server.toml) |
+| Spanish (Español) | [`es_es`](../config/es_es/discordnotify-server.toml) |
+| Brazilian Portuguese (Português) | [`pt_br`](../config/pt_br/discordnotify-server.toml) |
+| Russian (Русский) | [`ru_ru`](../config/ru_ru/discordnotify-server.toml) |
+| German (Deutsch) | [`de_de`](../config/de_de/discordnotify-server.toml) |
+| Japanese (日本語) | [`ja_jp`](../config/ja_jp/discordnotify-server.toml) |
+| French (Français) | [`fr_fr`](../config/fr_fr/discordnotify-server.toml) |
+
+1. If the server already has `config/discordnotify-server.toml`, note its `bot_token` and `channel_id`, and what else you have changed. The example replaces this file
+2. Copy the example to `config/discordnotify-server.toml` in the folder of the server
+3. Write `bot_token` and `channel_id` into it
+4. Start the server, or run `discordnotify reload` if it is running
+
+- On Forge and NeoForge for Minecraft 1.20.5 and later, the comments become English as soon as the file is read. The texts of the notifications stay
 
 ### Notifications
 
