@@ -74,11 +74,15 @@ public final class MinecraftBridge {
         EventGuard.run("handle a chat message", () -> bridge.playerChatted(toPlayerInfo(player), render(message)));
     }
 
-    /** An achievement, which is not unlocked yet if it is new. Ignores fake players, who are not online. */
+    /**
+     * An achievement, which is not unlocked yet if it is new.
+     * Fake players share the progress of the online player with their UUID. Others are ignored.
+     */
     public void onAdvancement(EntityPlayerMP player, Achievement achievement) {
         EventGuard.run("handle an achievement", () -> {
-            if (server.players().isOnline(player) && isUnlockedNow(player.getStatFile(), achievement)) {
-                bridge.advancementEarned(toPlayerInfo(player), render(achievement.getStatName()));
+            EntityPlayerMP online = server.players().find(player.getUniqueID());
+            if (online != null && isUnlockedNow(online.getStatFile(), achievement)) {
+                bridge.advancementEarned(toPlayerInfo(online), render(achievement.getStatName()));
             }
         });
     }
