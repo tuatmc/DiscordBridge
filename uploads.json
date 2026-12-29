@@ -18,5 +18,6 @@
   "Fabric/1.20.5": {"version": "2.0.0", "file": 10710759},
   "NeoForge/1.20.5": {"version": "2.0.0", "file": 10710765},
   "Forge/1.20.6": {"version": "2.0.0", "file": 10710782},
-  "Forge/1.21.6": {"version": "2.0.0", "file": 10710797}
+  "Forge/1.21.6": {"version": "2.0.0", "file": 10710797},
+  "Fabric/1.21.11": {"version": "2.0.0", "sent": "2026-12-29T15:15:56Z", "before": null}
 }
