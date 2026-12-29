@@ -8,14 +8,26 @@ Achievement and death notifications support multiple languages, which can be con
 
 Message formatting can be customized via JSON in the configuration file. For detailed information on formatting, please refer to the [Discord API Reference](https://docs.discord.com/developers/resources/message#create-message).
 
+# Discord Bot Setup
+
+1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. "Bot" page: turn on **Message Content Intent**, then press "Reset Token" and copy the token.
+3. "OAuth2" page: select the scope `bot` and the permissions `View Channels`, `Send Messages`, `Embed Links`. Open the generated URL to add the bot to your server.
+4. Run these in the Minecraft server console or edit the server config file to set the bot token and channel ID:
+
+   ```
+   /discordnotify bottoken set <token>
+   /discordnotify channel set <channel_id>
+   ```
+
 # Setup and Usage
 
 - You can configure the mod by editing the server config or by using commands.
 
 ## By server config
 
-- edit `config/discordnotify-server.toml`
-- other sample language config files
+- Edit `config/discordnotify-server.toml`
+- Other sample language config files
 
 | language |
 | --- |
@@ -48,7 +60,7 @@ Message formatting can be customized via JSON in the configuration file. For det
   - Enable or disable notifications for a specific event type.
 - `/discordnotify bottoken set <token>`
   - Set the Discord bot token.
-  - Players can use this only if ... is true. The server console can always use it.
+  - Players can use this only if minecraft.allow_player_setup_bot_token is true. The server console can always use it.
   - Be aware that the token may remain in the `command_history.txt` file on the player's PC.
 - `/discordnotify bottoken remove`
   - Remove the Discord bot token.
