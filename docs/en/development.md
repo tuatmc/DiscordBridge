@@ -168,8 +168,10 @@ When the newest jar cannot support the new Minecraft, a person adds a module.
 6. Add the module to the tables in both `usage.md`
 
 - The script only works for modules with `newestMinecraft`. The others have a fixed last Minecraft. To split one of them by hand
-  - Copy its directory, name it after the first Minecraft of the new jar, and write its `minecraftRange`, `loaderRange`, `version` and `changelog`
-  - End `minecraftRange` of the old module before that version, and `loaderRange` too if it has an end. Raise its `c`
+  - Copy its directory, name it after the first Minecraft of the new jar, and write its `minecraftRange`, `version` and `changelog`, and the start of `loaderRange` and, on Fabric, of `fabricApiRange`
+  - Remove the `oldestBuildable...` keys from the copy, because they replace the new start. Set them again only if the build tools cannot prepare it
+  - End `minecraftRange` of the old module before that version, and `loaderRange` too if it has an end. If it has `newestLoader` and `newestFabricApi`, set them to the newest ones for its new last Minecraft. Raise its `c`
+  - Keep `neoForgeRange` only in the module with 1.20.1
 - If one jar can support the whole range after a change of the code, that is better. Fix it in the branch of the PR and raise `c`
 - To look for new versions and to change the files locally (Python 3.12 or later, and for `detect.py` a `gh` that is logged in):
 

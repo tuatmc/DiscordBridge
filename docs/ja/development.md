@@ -168,8 +168,10 @@ mise run raise b Forge:1.20.6 Fabric:26.4 "Add a command to test the connection.
 6. 両方の`usage.md`の表にモジュールを足す
 
 - スクリプトが使えるのは,`newestMinecraft`のあるモジュールだけ.ほかは最後のMinecraftが決まっているので,手で分ける
-  - ディレクトリをコピーし,新しいjarの最初のMinecraftを名前にし,`minecraftRange`,`loaderRange`,`version`,`changelog`を書く
-  - 元のモジュールの`minecraftRange`を,そのバージョンの前で終える.`loaderRange`に終わりがあれば,それも変える.`c`を上げる
+  - ディレクトリをコピーし,新しいjarの最初のMinecraftを名前にし,`minecraftRange`,`version`,`changelog`と,`loaderRange`の始まりを書く.Fabricでは`fabricApiRange`の始まりも書く
+  - コピーから`oldestBuildable...`のキーを消す.残すと,新しい始まりの代わりに使われるため.ビルドの道具が新しい始まりを準備できないときだけ,書き直す
+  - 元のモジュールの`minecraftRange`を,そのバージョンの前で終える.`loaderRange`に終わりがあれば,それも変える.`newestLoader`と`newestFabricApi`があれば,新しい最後のMinecraft用の最も新しいものにする.`c`を上げる
+  - `neoForgeRange`は,1.20.1を含むモジュールだけに残す
 - コードを直せば1つのjarで範囲の全てに対応できるなら,そのほうがよい.PRのブランチで直し,`c`を上げる
 - 手元でも,新しいバージョンを調べ,ファイルを書き換えられる (Python 3.12以降.`detect.py`には,ログインした`gh`も要る):
 
