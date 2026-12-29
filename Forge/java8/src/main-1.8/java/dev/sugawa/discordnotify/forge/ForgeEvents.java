@@ -35,12 +35,19 @@ public final class ForgeEvents {
         }
     }
 
-    /** The line also has the name of the player. If another mod replaced it, only what the player typed is known. */
+    /**
+     * Only the text of the usual line, which also has the name of the player.
+     * The whole line if another mod changed its form or appended text.
+     */
     private static IChatComponent messageIn(ServerChatEvent event) {
         ChatComponentTranslation line = event.component;
-        Object[] parts = line.getFormatArgs();
-        boolean isUsual = line.getKey().equals("chat.type.text") && parts.length == 2;
-        return isUsual ? toComponent(parts[1]) : new ChatComponentText(event.message);
+        return isUsual(line) ? toComponent(line.getFormatArgs()[1]) : line;
+    }
+
+    private static boolean isUsual(ChatComponentTranslation line) {
+        return line.getKey().equals("chat.type.text")
+                && line.getFormatArgs().length == 2
+                && line.getSiblings().isEmpty();
     }
 
     /** Another mod can put plain text into the line. */
