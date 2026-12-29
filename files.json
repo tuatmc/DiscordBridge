@@ -3,5 +3,6 @@
   "Fabric/26.1": {"version": "2.0.0", "file": 10710837, "minecraft": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3"], "commit": "a226b70652ecc1480ab3438800cca780a87ccf57"},
   "Forge/26.1": {"version": "2.0.0", "file": 10710852, "minecraft": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3"], "commit": "a226b70652ecc1480ab3438800cca780a87ccf57"},
   "Fabric/26.4": {"version": "2.0.0", "file": 10710860, "minecraft": ["26.4", "26.4.1"], "commit": "a226b70652ecc1480ab3438800cca780a87ccf57"},
-  "Forge/26.4": {"version": "2.0.0", "file": 10710864, "minecraft": ["26.4", "26.4.1"], "commit": "a226b70652ecc1480ab3438800cca780a87ccf57"}
+  "Forge/26.4": {"version": "2.0.0", "file": 10710864, "minecraft": ["26.4", "26.4.1"], "commit": "a226b70652ecc1480ab3438800cca780a87ccf57"},
+  "NeoForge/26.4": {"version": "2.0.0", "file": 10710879, "minecraft": ["26.4", "26.4.1"], "commit": "a226b70652ecc1480ab3438800cca780a87ccf57"}
 }
