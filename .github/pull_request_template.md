@@ -1,9 +1,11 @@
-## 向き先 / Target branch
+<!-- Changes that can change a jar go to dev, everything else to main. See .github/CONTRIBUTING.md -->
 
-- [ ] Modのコード (と一緒に変えるdocs) は`dev`,それ以外は`main`に出した / Mod code (and docs changed with it) targets `dev`, everything else targets `main`
+## Changes
 
-詳しくは[CONTRIBUTING.md](https://github.com/tuatmc/DiscordNotify/blob/main/.github/CONTRIBUTING.md) / See CONTRIBUTING.md
+-
 
-## 閉じるIssue / Issue to close
+## Tested
 
-Closes #
+-
+
+<!-- Write "Closes #123" only in a PR to main. A merge into dev does not close issues -->

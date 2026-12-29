@@ -1,14 +1,34 @@
 # DiscordNotify
 
-開発中 (1.0.0より前). DiscordNotifyは非公式のもので, Discord Inc. とは関係ありません.
+A Minecraft server mod that connects the chat with a Discord channel.
 
-In development (before 1.0.0). DiscordNotify is unofficial and not affiliated with Discord Inc.
+- Sends chat, players who join and leave, advancements, deaths, and the start and stop of the server to Discord
+- Sends the messages of the channel to Minecraft
+- Commands, and a config file with the text of every notification
+- Death messages and advancements in the language that you choose
+- Only the server needs it
 
-## ダウンロード
+For Forge (Minecraft 1.7.10 and later), Fabric (1.14 and later) and NeoForge (1.20.1 and later).
 
-[Releases](https://github.com/tuatmc/DiscordNotify/releases) のページから,使うローダーとMinecraftのバージョンのjarを取る.
+## Download
 
-- jar名は`discordnotify-<Modのバージョン>-<ローダー>-<Minecraft>-<ローダーのバージョン>.jar`. 例: `discordnotify-0.1.0-forge-26.3-66.1.12.jar`
-- ローダーは最新のバージョンに向けてビルドする. 古いバージョンのローダーは,動けばよいという扱い
-- Fabricは`<Fabric Loader>-<Fabric API>`の両方が名前に入り,Fabric APIが必要
-- 開発は[docs/ja/development.md](docs/ja/development.md)
+<!-- Replace this line with the link when the project on CurseForge exists. All documents refer to this section -->
+The jars will be on CurseForge. The project there does not exist yet.
+
+[Choose the jar](docs/en/usage.md#choose-the-jar) for your loader and Minecraft version.
+
+## Documents
+
+| | English | 日本語 |
+| --- | --- | --- |
+| Install, set up, commands, config | [How to use](docs/en/usage.md) | [使い方](docs/ja/usage.md) |
+| How it works | [How it works](docs/en/howtowork.md) | [仕組み](docs/ja/howtowork.md) |
+| Build and develop | [Development](docs/en/development.md) | [開発](docs/ja/development.md) |
+
+To contribute, see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
+
+DiscordNotify is unofficial. It is not affiliated with Discord Inc. or Mojang.
