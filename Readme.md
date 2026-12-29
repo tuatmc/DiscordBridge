@@ -1,33 +1,73 @@
 # DiscordNotify
 
-A Minecraft server mod that connects the chat with a Discord channel.
+This mod sends notifications to Discord for Minecraft server events, including server startup, player joins, achievements, deaths, and chat messages.
 
-- Sends chat, players who join and leave, advancements, deaths, and the start and stop of the server to Discord
-- Sends the messages of the channel to Minecraft
-- Commands, and a config file with the text of every notification
-- Death messages and advancements in the language that you choose
-- Only the server needs it
+This is a server-side mod; no installation is required on the client side.
 
-For Forge (Minecraft 1.7.10 and later), Fabric (1.14 and later) and NeoForge (1.20.1 and later).
+Achievement and death notifications support multiple languages, which can be configured in the settings.
 
-## Download
+Message formatting can be customized via JSON in the configuration file. For detailed information on formatting, please refer to the [Discord API Reference](https://docs.discord.com/developers/resources/message#create-message).
 
-<!-- Replace this line with the link when the project on CurseForge exists. All documents refer to this section -->
-The jars will be on CurseForge. The project there does not exist yet.
+# Discord Bot Setup
 
-[Choose the jar](docs/en/usage.md#choose-the-jar) for your loader and Minecraft version.
+1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. "Bot" page: turn on **Message Content Intent**, then press "Reset Token" and copy the token.
+3. "OAuth2" page: select the scope `bot` and the permissions `View Channels`, `Send Messages`, `Embed Links`. Open the generated URL to add the bot to your server.
+4. Run these in the Minecraft server console or edit the server config file to set the bot token and channel ID:
 
-## Documents
+   ```
+   /discordnotify bottoken set <token>
+   /discordnotify channel set <channel_id>
+   ```
 
-| | English | 日本語 |
-| --- | --- | --- |
-| Install, set up, commands, config | [How to use](docs/en/usage.md) | [使い方](docs/ja/usage.md) |
-| How it works | [How it works](docs/en/howtowork.md) | [仕組み](docs/ja/howtowork.md) |
-| Build and develop | [Development](docs/en/development.md) | [開発](docs/ja/development.md) |
+# Setup and Usage
 
-To contribute, see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+- You can configure the mod by editing the server config or by using commands.
 
-## License
+## By server config
+
+- Edit `config/discordnotify-server.toml`
+- Other sample language config files
+
+| language |
+| --- |
+| [English](https://github.com/tuatmc/DiscordNotify/tree/main/docs/config/en_us/discordnotify-server.toml) |
+| [中文 (简体)](https://github.com/tuatmc/DiscordNotify/tree/main/docs/config/zh_cn/discordnotify-server.toml) |
+| [Español](https://github.com/tuatmc/DiscordNotify/tree/main/docs/config/es_es/discordnotify-server.toml) |
+| [Português](https://github.com/tuatmc/DiscordNotify/tree/main/docs/config/pt_br/discordnotify-server.toml) |
+| [Русский](https://github.com/tuatmc/DiscordNotify/tree/main/docs/config/ru_ru/discordnotify-server.toml) |
+| [Deutsch](https://github.com/tuatmc/DiscordNotify/tree/main/docs/config/de_de/discordnotify-server.toml) |
+| [日本語](https://github.com/tuatmc/DiscordNotify/tree/main/docs/config/ja_jp/discordnotify-server.toml) |
+| [Français](https://github.com/tuatmc/DiscordNotify/tree/main/docs/config/fr_fr/discordnotify-server.toml) |
+
+## By command
+
+- you need operator permission to use the command.
+- `/discordnotify reload`
+  - Reload the configuration file.
+- `/discordnotify language <language>`
+  - Change the language of death messages and advancement names.
+  - `<language>` is the language code, such as `en_US`, `ja_JP`, etc.
+- `/discordnotify channel set <channel_id>`
+  - Set the Discord channel ID to send notifications.
+  - `<channel_id>` is the ID of the Discord channel.
+  - You can get the channel ID by enabling Developer Mode in Discord and right-clicking the channel to copy its ID.
+- `/discordnotify channel <get|remove>`
+  - Get or remove the Discord channel ID.
+  - `get`: Get the current Discord channel ID.
+  - `remove`: Remove the current Discord channel ID.
+- `/discordnotify message <type> [enable|disable]`
+  - Enable or disable notifications for a specific event type.
+- `/discordnotify bottoken set <token>`
+  - Set the Discord bot token.
+  - Players can use this only if minecraft.allow_player_setup_bot_token is true. The server console can always use it.
+  - Be aware that the token may remain in the `command_history.txt` file on the player's PC.
+- `/discordnotify bottoken remove`
+  - Remove the Discord bot token.
+- `/discordnotify help [command]`
+  - Show help information for the mod or a specific command.
+
+# License
 
 [MIT](LICENSE)
 
