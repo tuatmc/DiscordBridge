@@ -123,7 +123,9 @@ jobs:
         run: ./scripts/compatibility/uncompiled.py "$RUNTIME/$MINECRAFT/build/libs/"*.jar "$RUNTIME:$MINECRAFT"
       - name: Play with the versions in between
         if: matrix.versions
-        run: ./scripts/compatibility/check.py "$RUNTIME/$MINECRAFT/build/libs/"*.jar "$RUNTIME:$MINECRAFT" $VERSIONS
+        run: |
+          read -ra versions <<< "$VERSIONS"
+          ./scripts/compatibility/check.py "$RUNTIME/$MINECRAFT/build/libs/"*.jar "$RUNTIME:$MINECRAFT" "${versions[@]}"
         env:
           VERSIONS: ${{ matrix.versions }}
       # A re-run replaces the results of the earlier attempt only if it has a file to upload
