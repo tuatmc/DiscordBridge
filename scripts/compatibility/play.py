@@ -146,13 +146,13 @@ class Play:
         require(self.server.finds(f"Made {PLAYER} a server operator|Opped {PLAYER}", 20), "The player is no operator")
         self.player.says(f"/tell {PLAYER} secret-text")
         if self.dialect.can_tell_oneself:
-            require(self.player.sees("secret-text"), "/tell did not work")
-        commands = {"me": "waves-text", "say": "says-text"}
+            require(self.player.sees(f"You whisper to {PLAYER}: secret-text"), "/tell did not work")
+        outputs = {"me waves-text": rf"\* {PLAYER} waves-text", "say says-text": rf"\[{PLAYER}\] says-text"}
         if self.dialect.has_teams:
-            commands["teammsg"] = "team-text"
-        for command, text in commands.items():
-            self.player.says(f"/{command} {text}")
-            require(self.player.sees(text), f"/{command} did not work")
+            outputs["teammsg team-text"] = rf"-> \[check\] <{PLAYER}> team-text"
+        for command, output in outputs.items():
+            self.player.says(f"/{command}")
+            require(self.player.sees(output), f"/{command} did not work")
 
     def use_commands_of_the_mod(self):
         self.player.says("/discordnotify channel get")
