@@ -1,40 +1,45 @@
 [tools]
-java = ["temurin-25.0.5.1+2.0.LTS", "temurin-21.0.13.1+2.0.LTS"]
+java = ["temurin-25", "temurin-21", "zulu-8", "temurin-17", "zulu-16"]
 
+# The list is shorter while mise installs the JDKs one by one
 [env]
-JDK_21 = { value = "{{ tools.java[1].path }}", tools = true }
+JDK21 = { value = "{% if tools.java is defined and tools.java | length == 5 %}{{ tools.java[1].path }}{% endif %}", tools = true }
+JDK8 = { value = "{% if tools.java is defined and tools.java | length == 5 %}{{ tools.java[2].path }}{% endif %}", tools = true }
+JDK17 = { value = "{% if tools.java is defined and tools.java | length == 5 %}{{ tools.java[3].path }}{% endif %}", tools = true }
+JDK16 = { value = "{% if tools.java is defined and tools.java | length == 5 %}{{ tools.java[4].path }}{% endif %}", tools = true }
 
 [tasks.setup]
-description = "全バージョンのMinecraftと依存を用意する"
-run = "./gradlew classes testClasses"
-run_windows = "gradlew.bat classes testClasses"
-
-[tasks.client]
-description = "開発用のクライアントを起動する"
-usage = 'arg "<target>" help="例: Fabric:26.3"'
-raw = true
-run = './gradlew --console=plain ":${usage_target}:runClient"'
-run_windows = 'gradlew.bat --console=plain ":%usage_target%:runClient"'
+description = "Download what the core needs"
+run = './gradlew -p core testClasses'
+run_windows = '.\gradlew.bat -p core testClasses'
 
 [tasks.server]
-description = "開発用の専用サーバーを起動する"
-usage = 'arg "<target>" help="例: Fabric:26.3"'
+description = "Start a development server"
+usage = '''
+arg "<target>" help="runtime:version (e.g. Fabric:26.4)"
+arg "[end]" help="oldest or newest version of its range" default="oldest"
+'''
 raw = true
-run = './gradlew --console=plain ":${usage_target}:runServer"'
-run_windows = 'gradlew.bat --console=plain ":%usage_target%:runServer"'
+run = './gradlew --console=plain ":${usage_target?}:runServer" "-Pend=${usage_end?}"'
+run_windows = '.\gradlew.bat --console=plain ":%usage_target%:runServer" "-Pend=%usage_end%"'
 
 [tasks.format]
-description = "ソースを整形する"
-run = "./gradlew :spotlessApply"
-run_windows = "gradlew.bat :spotlessApply"
+description = "Format the sources"
+run = './gradlew :spotlessApply'
+run_windows = '.\gradlew.bat :spotlessApply'
 
 [tasks.build]
-description = "整形と検査をして全てビルドする. 指定すればそのバージョンだけをビルドする"
-usage = 'arg "[target]" help="例: Fabric:26.3"'
-run = 'if [ -n "${usage_target:-}" ]; then ./gradlew ":${usage_target}:assemble"; else ./gradlew :spotlessApply && ./gradlew build; fi'
-run_windows = 'if defined usage_target (gradlew.bat ":%usage_target%:assemble") else (gradlew.bat :spotlessApply && gradlew.bat build)'
+description = "Build one module, or everything"
+usage = 'arg "[target]" help="runtime:version (e.g. Fabric:26.4). All if omitted"'
+run = './gradlew "${usage_target:+:$usage_target:}build"'
+run_windows = 'if defined usage_target (.\gradlew.bat ":%usage_target%:build") else (.\gradlew.bat build)'
 
 [tasks.test]
-description = "テストを実行する"
-run = "./gradlew test"
-run_windows = "gradlew.bat test"
+description = "Test the core"
+run = './gradlew -p core check'
+run_windows = '.\gradlew.bat -p core check'
+
+[tasks.raise]
+description = "Raise the versions of modules"
+run = './scripts/minecraft/raise.py'
+run_windows = 'python scripts\minecraft\raise.py'

@@ -1,0 +1,3 @@
+accessWidener v2 named
+accessible field net/minecraft/commands/CommandSourceStack source Lnet/minecraft/commands/CommandSource;
+accessible field net/minecraft/server/network/ServerConnectionListener connections Ljava/util/List;

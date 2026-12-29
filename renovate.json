@@ -1,62 +1,79 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "baseBranchPatterns": ["main", "dev"],
-  "enabledManagers": ["custom.regex", "gradle", "gradle-wrapper", "github-actions"],
-  "timezone": "Asia/Tokyo",
-  "dependencyDashboard": { "enabled": false },
-  "automerge": false,
   "prHourlyLimit": 0,
+  "respectLatest": false,
+  "automerge": true,
+  "platformAutomerge": false,
+  "automergeStrategy": "merge-commit",
+  "rebaseWhen": "conflicted",
+  "groupSingleUpdates": true,
+  "group": { "commitMessageTopic": "Raise the newest checked {{{groupName}}}" },
+  "commitMessageAction": "",
+  "prBodyTemplate": "{{{table}}}{{{warnings}}}{{{controls}}}",
+  "suppressNotifications": ["prEditedNotification"],
+  "enabledManagers": ["custom.regex"],
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^Forge/[^/]+/gradle\\.properties$/"],
-      "matchStrings": ["(?:^|\\n)forge=(?<currentValue>\\S+)"],
-      "depNameTemplate": "net.minecraftforge:forge",
+      "managerFilePatterns": ["/^Fabric/[^/]+/gradle\\.properties$/"],
+      "matchStrings": ["\\nnewestLoader=(?<currentValue>\\S+)"],
+      "depNameTemplate": "net.fabricmc:fabric-loader",
       "datasourceTemplate": "maven",
-      "registryUrlTemplate": "https://maven.minecraftforge.net/",
-      "versioningTemplate": "regex:^(?<compatibility>\\d+(?:\\.\\d+)+)-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+      "registryUrlTemplate": "https://maven.fabricmc.net/"
     },
     {
-      "customType": "regex",
-      "managerFilePatterns": ["/^NeoForge/[^/]+/gradle\\.properties$/"],
-      "matchStrings": ["(?:^|\\n)neoforge=(?<currentValue>\\S+)"],
-      "depNameTemplate": "net.neoforged:neoforge",
-      "datasourceTemplate": "maven",
-      "registryUrlTemplate": "https://maven.neoforged.net/releases/",
-      "versioningTemplate": "regex:^(?<compatibility>\\d+\\.\\d+(?:\\.\\d+)?)\\.(?<patch>\\d+)(?<prerelease>-beta)?$"
-    },
-    {
+      "description": "Only offer versions with the same Minecraft version after +",
       "customType": "regex",
       "managerFilePatterns": ["/^Fabric/[^/]+/gradle\\.properties$/"],
-      "matchStrings": ["(?:^|\\n)fabric-api=(?<currentValue>\\S+)"],
+      "matchStrings": ["\\nnewestFabricApi=(?<currentValue>\\S+)"],
       "depNameTemplate": "net.fabricmc.fabric-api:fabric-api",
       "datasourceTemplate": "maven",
       "registryUrlTemplate": "https://maven.fabricmc.net/",
-      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+(?<compatibility>\\d+(?:\\.\\d+)+)$"
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+(?<compatibility>.+)$"
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^Fabric/[^/]+/gradle\\.properties$/"],
-      "matchStrings": ["(?:^|\\n)fabric-loader=(?<currentValue>\\S+)"],
-      "depNameTemplate": "net.fabricmc:fabric-loader",
+      "managerFilePatterns": ["/^Forge/[^/]+/gradle\\.properties$/"],
+      "matchStrings": ["\\nnewestLoader=(?<currentValue>\\S+)"],
+      "depNameTemplate": "net.minecraftforge:forge",
       "datasourceTemplate": "maven",
-      "registryUrlTemplate": "https://maven.fabricmc.net/",
-      "versioningTemplate": "semver"
+      "registryUrlTemplate": "https://maven.minecraftforge.net/",
+      "extractVersionTemplate": "^[^-]+-(?<version>[^-]+)$"
+    },
+    {
+      "description": "Only offer versions for the same Minecraft version. Betas only if the current version is also a beta",
+      "customType": "regex",
+      "managerFilePatterns": ["/^NeoForge/[^/]+/gradle\\.properties$/"],
+      "matchStrings": ["\\nnewestLoader=(?<currentValue>\\S+)"],
+      "depNameTemplate": "net.neoforged:neoforge",
+      "datasourceTemplate": "maven",
+      "registryUrlTemplate": "https://maven.neoforged.net/releases/",
+      "versioningTemplate": "regex:^(?<compatibility>(?<major>\\d+)\\.(?<minor>\\d+)(\\.(?<patch>\\d+))?)\\.(?<build>\\d+)(?<prerelease>-beta)?$"
     }
   ],
   "packageRules": [
-    { "matchManagers": ["gradle", "gradle-wrapper", "custom.regex"], "groupName": "tools", "schedule": ["* * 1 * *"], "minimumReleaseAge": "7 days" },
-    { "matchManagers": ["gradle-wrapper"], "groupName": "Gradle" },
-    { "matchManagers": ["github-actions"], "groupName": "GitHub Actions", "schedule": ["* * 1 * *"], "minimumReleaseAge": "7 days" },
-    { "matchPackageNames": ["net.minecraftforge:forge", "net.neoforged:neoforge", "net.fabricmc:fabric-loader", "net.fabricmc.fabric-api:fabric-api"], "schedule": ["at any time"], "minimumReleaseAge": null, "respectLatest": false, "separateMajorMinor": false },
-    { "matchPackageNames": ["net.minecraftforge:forge"], "groupName": "Forge" },
-    { "matchPackageNames": ["net.neoforged:neoforge"], "groupName": "NeoForge" },
-    { "matchPackageNames": ["net.fabricmc:fabric-loader", "net.fabricmc.fabric-api:fabric-api"], "groupName": "Fabric" },
-    { "matchPackageNames": ["net.neoforged:neoforge"], "matchCurrentValue": "/-beta$/", "ignoreUnstable": false },
-    { "matchPackageNames": ["net.fabricmc.fabric-loom**"], "respectLatest": false },
-    { "matchPackageNames": ["com.google.code.gson:gson", "org.slf4j:slf4j-api"], "enabled": false },
-    { "matchBaseBranches": ["main"], "matchPackageNames": ["!net.minecraftforge:forge", "!net.neoforged:neoforge", "!net.fabricmc:fabric-loader", "!net.fabricmc.fabric-api:fabric-api"], "enabled": false },
-    { "matchBaseBranches": ["dev"], "matchPackageNames": ["net.minecraftforge:forge", "net.neoforged:neoforge", "net.fabricmc:fabric-loader", "net.fabricmc.fabric-api:fabric-api"], "enabled": false }
+    {
+      "description": "Remove the badge columns that the Mend app adds",
+      "matchPackageNames": ["*"],
+      "prBodyColumns": ["Package", "Change"]
+    },
+    {
+      "matchDepNames": ["net.fabricmc:fabric-loader", "net.fabricmc.fabric-api:fabric-api"],
+      "groupName": "Fabric"
+    },
+    {
+      "matchDepNames": ["net.minecraftforge:forge"],
+      "groupName": "Forge"
+    },
+    {
+      "matchDepNames": ["net.neoforged:neoforge"],
+      "groupName": "NeoForge"
+    },
+    {
+      "description": "Exclude Forge majors, which are for another Minecraft",
+      "matchDepNames": ["net.minecraftforge:forge"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
   ]
 }
