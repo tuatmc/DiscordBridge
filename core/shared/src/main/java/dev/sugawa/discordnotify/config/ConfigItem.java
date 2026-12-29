@@ -41,11 +41,6 @@ public final class ConfigItem<T> {
         return comment;
     }
 
-    /** Accepts the valid values. */
-    public Predicate<T> validator() {
-        return validator;
-    }
-
     /** Can a value from the file be used? */
     public boolean accepts(Object value) {
         return convert(value).isPresent();

@@ -7,7 +7,6 @@ gson = "2.10.1"
 gson-java8 = "2.2.2"
 log4j = "2.22.1"
 log4j-java8 = "2.0-beta9"
-mixin = "0.8.7"
 night-config = "3.9.0"
 shadow = "9.6.1"
 spotless = "8.12.0"
@@ -21,7 +20,6 @@ gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 gson-java8 = { module = "com.google.code.gson:gson", version.ref = "gson-java8" }
 log4j-api = { module = "org.apache.logging.log4j:log4j-api", version.ref = "log4j" }
 log4j-java8 = { module = "org.apache.logging.log4j:log4j-api", version.ref = "log4j-java8" }
-mixin = { module = "org.spongepowered:mixin", version.ref = "mixin" }
 night-config-core = { module = "com.electronwill.night-config:core", version.ref = "night-config" }
 night-config-toml = { module = "com.electronwill.night-config:toml", version.ref = "night-config" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
