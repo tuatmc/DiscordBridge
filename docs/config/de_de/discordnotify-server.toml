@@ -1,0 +1,140 @@
+[minecraft]
+  # Sprache der Nachrichten, die an Discord gesendet werden (z. B. `de-DE`, `en-US`)
+  language = "de-DE"
+  # OP-Berechtigungslevel in Minecraft, das für die Befehle von DiscordNotify erforderlich ist (1: Moderator, 2: Spielleiter, 3: Administrator (Standard), 4: Besitzer)
+  op_permission = 3
+  # Ob Spieler mit op_permission das Token des Discord-Bots per Befehl setzen und entfernen können (bei true bleibt das eingegebene Token in `command_history.txt` auf ihrem PC gespeichert)
+  allow_player_setup_bot_token = false
+
+  # Benachrichtigung, wenn ein Spieler den Server betritt
+  [minecraft.player_join]
+    # Ob diese Benachrichtigung gesendet wird
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName} hat den Server betreten!",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 3270169
+  }]
+}
+'''
+
+  # Benachrichtigung, wenn ein Spieler den Server verlässt
+  [minecraft.player_leave]
+    # Ob diese Benachrichtigung gesendet wird
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName} hat den Server verlassen!",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 15476519
+  }]
+}
+'''
+
+  # Benachrichtigung über Chatnachrichten
+  [minecraft.chat]
+    # Ob diese Benachrichtigung gesendet wird
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName}",
+      "icon_url": "${avatarUrl}"
+    },
+    "description": "${message}"
+  }]
+}
+'''
+
+  # Benachrichtigung, wenn ein Spieler einen Fortschritt erzielt
+  [minecraft.advancement]
+    # Ob diese Benachrichtigung gesendet wird
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName} hat den Fortschritt [${advancementTitle}] erzielt!",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 16116070
+  }]
+}
+'''
+
+  # Benachrichtigung, wenn ein Spieler stirbt
+  [minecraft.death]
+    # Ob diese Benachrichtigung gesendet wird
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${deathMessage}",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 0
+  }]
+}
+'''
+
+  # Benachrichtigung, wenn der Server gestartet wird
+  [minecraft.server_start]
+    # Ob diese Benachrichtigung gesendet wird
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "Der Server wurde gestartet! :white_check_mark:",
+    "color": 3270169
+  }]
+}
+'''
+
+  # Benachrichtigung, wenn der Server gestoppt wird
+  [minecraft.server_stop]
+    # Ob diese Benachrichtigung gesendet wird
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "Der Server wurde gestoppt! :x:",
+    "color": 15476519
+  }]
+}
+'''
+
+  # Benachrichtigung, wenn die Einstellungen von DiscordNotify neu geladen werden oder das Token des Discord-Bots gesetzt wird
+  [minecraft.botreload]
+    # Ob diese Benachrichtigung gesendet wird
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "Die Einstellungen von DiscordNotify wurden neu geladen! :repeat:",
+    "color": 0
+  }]
+}
+'''
+
+[discord]
+  # Token des Discord-Bots
+  bot_token = ""
+  # ID des Discord-Kanals, an den die Benachrichtigungen gesendet werden
+  channel_id = ""
+  # Ob Nachrichten von Discord-Bots ignoriert werden
+  ignore_bot = true
+
+  [discord.chat]
+    # Ob Discord-Nachrichten an Minecraft gesendet werden
+    enabled = true
+    # Format der Chatnachrichten, die an Minecraft gesendet werden
+    format = "<${displayName}> ${message}"

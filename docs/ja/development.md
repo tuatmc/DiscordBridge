@@ -341,7 +341,11 @@ mise run build Forge:26.4
 - コードのコメント,Javadoc,コミットメッセージ,Issue,PRは英語で書く
 - 古いMinecraftにはSLF4Jが無いので,Log4jでログを出す.値は引数で渡す
 - `docs/en`と`docs/ja`は一緒に変える
-- Configの項目を変えたら,[`en_us.toml`](../config/en_us.toml) と [`ja_jp.toml`](../config/ja_jp.toml) も変える.`en_us.toml`は,`core/java21`のForgeが作るファイルと同じにする
+- Configの項目を変えたら,[`docs/config`](../config) にある全ての言語の例も変える.[`en_us`](../config/en_us/discordnotify-server.toml) は,`core/java21`のForgeが作るファイルと同じにする
+- 例に言語を足すとき
+  - `docs/config/en_us`を,Minecraftの言語ファイルの名前 (例: `ko_kr`) のディレクトリにコピーし,`language`を変える (例: `ko-KR`)
+  - コメントと通知の文を,その言語ファイルの用語で翻訳する.プレイヤーの性別を決めつけない
+  - 両方の`usage.md`の表に足す.`ConfigExamplesTest`は自動で見つける
 
 ### Config
 

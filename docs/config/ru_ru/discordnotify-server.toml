@@ -1,0 +1,140 @@
+[minecraft]
+  # Язык сообщений, отправляемых в Discord (например, `ru-RU`, `en-US`)
+  language = "ru-RU"
+  # Уровень прав оператора Minecraft, необходимый для выполнения команд DiscordNotify (1: модератор, 2: гейм-мастер, 3: администратор (по умолчанию), 4: владелец)
+  op_permission = 3
+  # Могут ли игроки с op_permission задавать и удалять токен бота Discord командами (если true, введённый токен останется в файле `command_history.txt` на их компьютере)
+  allow_player_setup_bot_token = false
+
+  # Уведомление о входе игрока на сервер
+  [minecraft.player_join]
+    # Отправлять ли это уведомление
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "Игрок ${displayName} присоединился к серверу!",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 3270169
+  }]
+}
+'''
+
+  # Уведомление о выходе игрока с сервера
+  [minecraft.player_leave]
+    # Отправлять ли это уведомление
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "Игрок ${displayName} покинул сервер!",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 15476519
+  }]
+}
+'''
+
+  # Уведомление о сообщениях в чате
+  [minecraft.chat]
+    # Отправлять ли это уведомление
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${displayName}",
+      "icon_url": "${avatarUrl}"
+    },
+    "description": "${message}"
+  }]
+}
+'''
+
+  # Уведомление о получении достижения игроком
+  [minecraft.advancement]
+    # Отправлять ли это уведомление
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "Игрок ${displayName} получил достижение «${advancementTitle}»!",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 16116070
+  }]
+}
+'''
+
+  # Уведомление о смерти игрока
+  [minecraft.death]
+    # Отправлять ли это уведомление
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "author": {
+      "name": "${deathMessage}",
+      "icon_url": "${avatarUrl}"
+    },
+    "color": 0
+  }]
+}
+'''
+
+  # Уведомление о запуске сервера
+  [minecraft.server_start]
+    # Отправлять ли это уведомление
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "Сервер запущен! :white_check_mark:",
+    "color": 3270169
+  }]
+}
+'''
+
+  # Уведомление о выключении сервера
+  [minecraft.server_stop]
+    # Отправлять ли это уведомление
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "Сервер выключен! :x:",
+    "color": 15476519
+  }]
+}
+'''
+
+  # Уведомление о перезагрузке настроек DiscordNotify или установке токена бота Discord
+  [minecraft.botreload]
+    # Отправлять ли это уведомление
+    enabled = true
+    json = '''
+{
+  "embeds": [{
+    "title": "Настройки DiscordNotify перезагружены! :repeat:",
+    "color": 0
+  }]
+}
+'''
+
+[discord]
+  # Токен бота Discord
+  bot_token = ""
+  # ID канала Discord, в который отправляются уведомления
+  channel_id = ""
+  # Игнорировать ли сообщения ботов Discord
+  ignore_bot = true
+
+  [discord.chat]
+    # Отправлять ли сообщения из Discord в Minecraft
+    enabled = true
+    # Формат сообщений чата, отправляемых в Minecraft
+    format = "<${displayName}> ${message}"

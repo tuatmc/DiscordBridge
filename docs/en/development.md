@@ -341,7 +341,11 @@ CurseForge does not list the files of a project to the uploads, so the branch `c
 - Comments in the code, Javadoc, commit messages, issues and PRs are in English
 - Log with Log4j, because old versions of Minecraft have no SLF4J. Pass values as parameters
 - Change `docs/en` and `docs/ja` together
-- After a change of the config items, also change [`en_us.toml`](../config/en_us.toml) and [`ja_jp.toml`](../config/ja_jp.toml). `en_us.toml` is the file that Forge with `core/java21` creates
+- After a change of the config items, also change the examples of all languages in [`docs/config`](../config). [`en_us`](../config/en_us/discordnotify-server.toml) is the file that Forge with `core/java21` creates
+- To add a language to the examples
+  - Copy `docs/config/en_us` to a directory with the name of the language file of Minecraft, such as `ko_kr`, and set `language` (`ko-KR`)
+  - Translate the comments and the texts of the notifications, with the terms of that language file. Do not assume the gender of a player
+  - Add it to the tables in both `usage.md`. `ConfigExamplesTest` finds it by itself
 
 ### Config
 
