@@ -1,4 +1,5 @@
 {
   "Forge/1.7.10": {"version": "1.0.0", "file": 10710647},
-  "Forge/1.8": {"version": "1.0.0", "file": 10710655}
+  "Forge/1.8": {"version": "1.0.0", "file": 10710655},
+  "Forge/1.9": {"version": "1.0.0", "sent": "2026-12-29T15:09:33Z", "before": null}
 }
