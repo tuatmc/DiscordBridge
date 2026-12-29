@@ -8,7 +8,7 @@ import zlib
 from pathlib import Path
 
 WIDTH, HEIGHT = 854, 480
-ENTER, ESCAPE, SHIFT = 0xFF0D, 0xFF1B, 0xFFE1
+BACKSPACE, ENTER, ESCAPE, SHIFT = 0xFF08, 0xFF0D, 0xFF1B, 0xFFE1
 
 
 class Screen:
@@ -69,10 +69,14 @@ class Screen:
         start, stride = header[0] + header[19] * 12, header[12]
         return [_to_rgb(content[start + y * stride :][: WIDTH * 4]) for y in range(HEIGHT)]
 
-    def brightness(self, left, top, right, bottom):
+    def area(self, left, top, right, bottom):
+        """Return the pixels of an area as RGB."""
+        return b"".join(row[left * 3 : right * 3] for row in self.rows()[top:bottom])
+
+    def brightness(self, *area):
         """Return the mean brightness of an area, from 0 to 255."""
-        area = b"".join(row[left * 3 : right * 3] for row in self.rows()[top:bottom])
-        return sum(area) / len(area)
+        pixels = self.area(*area)
+        return sum(pixels) / len(pixels)
 
     def save(self, file: Path):
         file.write_bytes(png(self.rows()))
