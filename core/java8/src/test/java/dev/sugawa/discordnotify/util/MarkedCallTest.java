@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,16 @@ class MarkedCallTest {
         chat.complete("from the console");
         broadcast("Steve", () -> chat.complete("hello"));
         assertEquals(Collections.singletonList("Steve: hello"), results);
+    }
+
+    @Test
+    void ignoresOtherThreads() {
+        broadcast("Alex", () -> {
+            CompletableFuture.runAsync(() -> chat.complete("log")).join();
+            CompletableFuture.runAsync(() -> broadcast("Steve", () -> {})).join();
+            chat.complete("hi");
+        });
+        assertEquals(Collections.singletonList("Alex: hi"), results);
     }
 
     /** Stands for the marked method of the game. */
