@@ -244,7 +244,7 @@ These also happen without this mod.
 | --- | --- | --- |
 | Forge 1.7.10 | Players without Forge cannot join | Players install Forge |
 | Forge 11.14.0.1296 (1.8), 33.0.0 (1.16.2), 50.0.0 (1.20.6), 56.0.0 (1.21.6) | Players without Forge are disconnected | Use a newer Forge |
-| Forge 12.18.0.2001 (1.10.2) | The server does not start | Use a newer Forge |
+| Forge 12.18.0.2001 (1.10.2), 38.0.0 (1.18) | The server does not start | Use a newer Forge |
 | Forge 51.0.33 (1.21), 53.0.0 (1.21.3), 59.0.0 (1.21.9) | The process of the server may not end after `stop` | When the log shows that the worlds are saved, end the process by hand |
 | NeoForge for 26.1.2 and 26.2 | The server may crash when a player with Fabric API joins ([details](https://github.com/tuatmc/DiscordNotify/issues/19#issuecomment-7750016118)) | Players join without Fabric API |
 | NeoForge for 26.4 | A player without mods may be disconnected while joining ([details](https://github.com/tuatmc/DiscordNotify/issues/79)) | Join again |
