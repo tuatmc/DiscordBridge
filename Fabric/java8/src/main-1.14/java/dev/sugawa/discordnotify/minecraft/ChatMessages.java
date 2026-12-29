@@ -10,9 +10,10 @@ final class ChatMessages {
 
     private ChatMessages() {}
 
-    /** The text without the name. All of it if another mod has replaced the message. */
+    /** The text without the name. All of it if another mod has replaced the message or added to it. */
     static Component textOf(Component message) {
-        if (!(message instanceof TranslatableComponent)) {
+        if (!(message instanceof TranslatableComponent)
+                || !message.getSiblings().isEmpty()) {
             return message;
         }
         TranslatableComponent line = (TranslatableComponent) message;

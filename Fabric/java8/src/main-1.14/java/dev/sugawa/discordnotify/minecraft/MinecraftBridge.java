@@ -63,11 +63,13 @@ public final class MinecraftBridge {
         EventGuard.run("handle a player leave", () -> bridge.playerLeft(toPlayerInfo(player)));
     }
 
-    /** A chat message as the game shows it, with the name of the player. */
+    /** A chat message as other mods left it, with the name of the player. Null if they removed it. */
     public void onChat(ServerPlayer player, Component message) {
-        EventGuard.run(
-                "handle a chat message",
-                () -> bridge.playerChatted(toPlayerInfo(player), render(ChatMessages.textOf(message))));
+        EventGuard.run("handle a chat message", () -> {
+            if (message != null) {
+                bridge.playerChatted(toPlayerInfo(player), render(ChatMessages.textOf(message)));
+            }
+        });
     }
 
     /**
