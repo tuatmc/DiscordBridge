@@ -83,7 +83,7 @@ mise run raise <a|b|c> <target>... <changelog>
   - バージョンの付くフォルダの名前は,それを読むモジュールの名前にする.違うとビルドが失敗する
 - `core/shared`と`core/java8`ではJava 8の構文とAPIだけを使う.`core/java21`ではJava 21のものを使う
 - Minecraftに触れるコードは,モジュールの最も古いMinecraftのJava用にコンパイルする.1.17より前は8,1.17は16,1.18から1.20.4は17,1.20.5からは21
-- Minecraftの名前は,Forge 1.16.1まではMCPのもの,ほかはMojangのものを使う
+- Minecraftの名前は,Forgeの1.7.10から1.14.2までと1.16.1のモジュールではMCPのもの (`mappings`),ほかではMojangのものを使う.`Forge/1.14.4`では,メソッドとフィールドはMojangの名前だが,クラスはForgeの名前のまま
 - mixinは`dev.sugawa.discordnotify.mixin`に置く.設定ファイル (`discordnotify.mixins.json`) はビルド時に作るので書かない
 - `core/java8`のテストはJava 8と17で,`core/java21`のテストはJava 21で動かす
 - `:spotlessCheck`と`:lint`は全てのソースをまとめて見る
@@ -148,11 +148,12 @@ mise run raise b Forge:1.20.6 Fabric:26.4 "Add a command to test the connection.
 
 - 最も新しいjarには上限が無いので,新しいMinecraftでも起動する.動けば新しいjarは要らず,CurseForgeのファイルにバージョンを足すだけにする.動かないときだけモジュールを足す
   - 実行時にMinecraftのバージョンでコードを選ばない.コンパイラが検査できないため
-- ローダーが新しいリリースに対応すると,`.github/workflows/new-minecraft.yml`が確かめる.6時間ごとに調べ,`minecraft/<ランタイム>/<バージョン>`のブランチから`main`へPRを出す
+- ローダーが新しいリリースに対応すると,`.github/workflows/new-minecraft.yml`が確かめる.6時間ごとに調べ,`minecraft/<ランタイム>/<バージョン>`のブランチから`main`へ下書きのPRを出す
   - PRが変えるのは1つのモジュールの`newest...`のキーだけなので,jarもそのバージョンも変わらない
   - Fabricは,そのリリース用のFabric APIが出てからで,最も新しい安定したローダーを使う.Forgeは最も新しいビルドを使う.NeoForgeは最も新しい正式リリースを使い,無ければ最も新しいベータを使う
 - 確認に通ると,自動で`main`にマージし,Releaseが動く
 - jarがゲームで不合格か,コードをコンパイルできなければ,PRが残り,することを書いたIssueができる.ダウンロードなど,ほかの失敗ではIssueを作らない.失敗したworkflowの実行を開き,「Re-run failed jobs」を押す
+  - 人がPRを直したときは,マージする前に「Ready for review」を押す
 - あるリリースのPRがあれば (閉じたものも含む),もう一度は出さない.同じ範囲のより新しいリリースも,それを待つ
 
 ### モジュールの追加
@@ -166,9 +167,11 @@ mise run raise b Forge:1.20.6 Fabric:26.4 "Add a command to test the connection.
 5. `loaderRange`と`fabricApiRange`の始まりは,スクリプトが見つけたものになる.より古いものでも動くなら下げる
 6. 両方の`usage.md`の表にモジュールを足す
 
-- これは`core/java21`用.`core/java8`のモジュールは最後のMinecraftが決まっている.分けるときは,ディレクトリをコピーして範囲を手で書く
+- スクリプトが使えるのは,`newestMinecraft`のあるモジュールだけ.ほかは最後のMinecraftが決まっているので,手で分ける
+  - ディレクトリをコピーし,新しいjarの最初のMinecraftを名前にし,`minecraftRange`,`loaderRange`,`version`,`changelog`を書く
+  - 元のモジュールの`minecraftRange`を,そのバージョンの前で終える.`loaderRange`に終わりがあれば,それも変える.`c`を上げる
 - コードを直せば1つのjarで範囲の全てに対応できるなら,そのほうがよい.PRのブランチで直し,`c`を上げる
-- 手元でも,新しいバージョンを調べ,ファイルを書き換えられる (Python 3.12以降):
+- 手元でも,新しいバージョンを調べ,ファイルを書き換えられる (Python 3.12以降.`detect.py`には,ログインした`gh`も要る):
 
 ```
 ./scripts/minecraft/detect.py
@@ -215,6 +218,7 @@ mise run build Forge:26.4
 | ほかの全て (`.github/`,`scripts/`,`docs/`,`*.md`,`renovate.json`,`mise.toml`) | `main` | メンテナー |
 
 - `gh pr create`は,`--base dev`を付けなければ`main`に向く
+  - PRの向き先を変えたら,閉じて開き直す.変えただけではCIが動かず,前の結果が残る
 - `dev`へのマージではIssueが閉じないので,`Closes #<番号>`は`main`へのPRに書く.`dev`から`main`へのPRにまとめて書く
 - `dev`は消さない.`dev`から`main`へのPRはsquashしない
 - `main`へのpushごとに,Releaseが`main`を`dev`にマージする.失敗したときは
@@ -259,7 +263,7 @@ mise run build Forge:26.4
 
 - 変更を公開するには,jarのバージョンをchangelogと一緒に上げ (`mise run raise`),`dev`を`main`にマージする.ほかにすることは無い
 - `release.yml`は,`main`へのpushごとに動く.全てのjarをビルドして確かめ,全て合格すると,バージョンを上げたものをCurseForgeに上げる
-  - 前の実行が失敗して上げられなかったjarも含む
+  - 前の実行がjob「Plan the uploads」より前に失敗していれば,そのjarも含む.上げるのに失敗したjarは,後の実行が引き継がない (「[上げるのに失敗したとき](#上げるのに失敗したとき)」を参照)
   - 最初の1つを上げる前に,CurseForgeがトークンを受け付け,全てのバージョンとローダーを知っていることを確かめる.1つでもおかしければ,何も送らない
 - ファイルには,範囲のうち確かめた最も新しいものまでの全てのMinecraftのリリース,ローダー,`Server`を付ける.FabricのjarはFabric APIを必須にする
   - `Forge/1.19.1`は1.20.1用のNeoForgeでも動くが,NeoForgeを付けない.プロジェクトの説明に書く
@@ -295,7 +299,7 @@ mise run build Forge:26.4
 
 | ファイル | モジュールのディレクトリごとの中身 |
 | --- | --- |
-| `uploads.json` | 最後に送ったバージョン.`version`,送った時刻 (`sent`),CurseForgeが保存したと答えればそのID (`file`).`before`は1つ前の項目 |
+| `uploads.json` | 最後に送ったバージョン.CurseForgeが保存したと答えるまでは,`version`,送った時刻 (`sent`),1つ前の項目 (`before`).その後は,`version`とファイルのID (`file`) |
 | `files.json` | 範囲がまだ広がりうるjarのファイル.`version`,`file`,付いているMinecraftのバージョン (`minecraft`),ビルドしたコミット (`commit`) |
 
 ### 公開済みのファイルにMinecraftのバージョンを足す
@@ -351,7 +355,7 @@ mise run build Forge:26.4
   - それぞれの標準のConfigの定義 (`ForgeConfigSpec`,`ModConfigSpec`) でConfigプロバイダーを実装する
   - 直すときに,未知の項目と利用者が書いたコメントは消える.元のファイルは,標準と同じ名前の`.bak`に残る
   - Forgeと1.21.11より前のNeoForgeでは,ファイルを起動時とコマンドの実行時だけ読み,ローダーの管理には登録しない.登録すると,動作中の編集で読み直されて書き換わり,停止時にも書き戻される.参加先のサーバーにも値を変えられる
-  - 1.21.11以降のNeoForgeでは,`STARTUP`の種類で登録する.サーバーの設定をプレイヤーに送らないように,サーバー用の種類 (`SERVER`.26.3以降では`SYNCED`も) を使わない
+  - 1.21.11以降のNeoForgeでは,`STARTUP`の種類で登録する.サーバーの設定をプレイヤーに送らないように,サーバー用の種類 (`SERVER`.26.3以降では`SYNCED`) を使わない
     - NeoForgeの標準はファイルを置き換えるので,登録の前にModが直して書く.読めないファイルと動作中に編集されたファイルも,標準には直させない
     - NeoForgeの標準の`.bak`は,Modが先に直すと動かず,privateで呼べないので自前で作る
 - 権限を変えないよう,ファイルを置き換えずに上書きする

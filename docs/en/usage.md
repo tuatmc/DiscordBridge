@@ -208,6 +208,7 @@ json = '''
 ### The file
 
 - Save it as UTF-8 without BOM
+- On Forge and NeoForge for Minecraft 1.20.5 and 1.20.6, do not write emoji as `\UXXXXXXXX`, because it is read as another character. Write the emoji itself
 - If it cannot be read, it is not changed. At the start of the server, DiscordNotify then does not start, but Minecraft does. After an edit, the settings from before stay in use. The log says what to fix
 - Missing items are added with their default values
 - An invalid value is replaced by the default, and the log says so
@@ -253,7 +254,9 @@ These also happen without this mod.
 ## Other mods
 
 - If a mod removes a chat message or prevents a death, nothing is sent
-- If a mod changes a chat message, the changed text is sent. Up to Minecraft 1.18.2, a line with another form than `<name> text` is sent whole, so the name can appear twice
+- If a mod changes a chat message, the changed text is sent. Up to Minecraft 1.18.2, a line with another form than `<name> text`, or with text added to it, is sent whole, so the name can appear twice
+  - Forge for 1.19 ignores such a change itself, so the players and Discord both get the original text
+  - Fabric for 1.14 to 1.18.2: if a mod sends a message of its own to all players while it handles a chat message, that one can be sent to Discord as the chat of the player
 - The names of items and mobs of mods are translated with the language files of these mods. Up to Minecraft 1.12.2, translations that a mod adds in its code are not found
 - Deaths and advancements of fake players, such as those of machines, are not sent. If the owner of the machine is online, the advancement counts as theirs
 
@@ -271,5 +274,6 @@ The server connects to these addresses. Players do not connect to anything becau
 
 ## Not tested
 
+- A real Discord bot. All checks in the game use a stand-in for Discord
 - Many players at the same time
 - Combinations with other mods, except Fabric API

@@ -128,7 +128,9 @@ Up to Minecraft 1.18.2, the event has the whole line, as the players see it.
 | The usual form (`chat.type.text` with a name and a text, and nothing after it) | The text, as the other mod left it |
 | Any other form | The whole line |
 
-So Discord never gets text that the players did not see. From 1.19, the text is separate from the name, and it is sent as the other mod left it.
+So Discord never gets text that the players did not see. From 1.19, the text is separate from the name, and it is sent as the other mod left it. Only Forge for 1.19 ignores the text that a mod sets in `ServerChatEvent`, so the players and Discord both get the original.
+
+On Fabric 1.14 to 1.18.2, the text is taken from the next message to all players after the mark in `handleChat`. If another mod sends one of its own there before the chat line, or after it has cancelled the chat line, that message is sent as the chat. The stack trace does not tell it from a chat line that a mod has replaced.
 
 ### Texts
 

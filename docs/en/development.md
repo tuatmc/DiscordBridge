@@ -83,7 +83,7 @@ mise run raise <a|b|c> <target>... <changelog>
   - A folder with a version must have the name of a module that reads it. Otherwise the build fails
 - `core/shared` and `core/java8` use only the syntax and the API of Java 8, `core/java21` those of Java 21
 - The code for Minecraft is compiled for the Java of the oldest Minecraft of the module: 8 before 1.17, 16 for 1.17, 17 for 1.18 to 1.20.4 and 21 from 1.20.5
-- Names of Minecraft: up to Forge 1.16.1 those of MCP, otherwise those of Mojang
+- Names of Minecraft: the Forge modules 1.7.10 to 1.14.2 and 1.16.1 are built with those of MCP (`mappings`), all others with those of Mojang. `Forge/1.14.4` has the methods and fields of Mojang, but the class names are still those of Forge
 - Put the mixins into `dev.sugawa.discordnotify.mixin`. The build creates their config (`discordnotify.mixins.json`), so do not write it
 - The tests of `core/java8` run on Java 8 and 17, those of `core/java21` on Java 21
 - `:spotlessCheck` and `:lint` check all sources at once
@@ -148,11 +148,12 @@ mise run raise b Forge:1.20.6 Fabric:26.4 "Add a command to test the connection.
 
 - The newest jars have no upper limit, so they start on a new Minecraft. If they work there, no new jar is needed, and the file on CurseForge only gets the new version. A module is added only if they do not work
   - Do not choose code by the Minecraft version at run time. The compiler could not check it
-- When a loader supports a new release, `.github/workflows/new-minecraft.yml` checks it. It looks every 6 hours and opens a PR from `minecraft/<runtime>/<version>` to `main`
+- When a loader supports a new release, `.github/workflows/new-minecraft.yml` checks it. It looks every 6 hours and opens a draft PR from `minecraft/<runtime>/<version>` to `main`
   - The PR changes only the `newest...` keys of one module, so the jar and its version stay the same
   - Fabric needs a Fabric API for the release and uses the newest stable loader. Forge uses the newest build. NeoForge uses the newest release, or the newest beta if there is none
 - If the checks pass, it is merged into `main` by itself, and Release runs
 - If a jar fails in the game or the code does not compile, the PR stays, and an issue says what to do. For other failures, such as a download, there is no issue: open the failed run of the workflow and press "Re-run failed jobs"
+  - A person who fixes the PR has to press "Ready for review" before merging it
 - While there is a PR for a release, also a closed one, it is not proposed again, and newer releases of the same range wait for it
 
 ### Adding a module
@@ -166,9 +167,11 @@ When the newest jar cannot support the new Minecraft, a person adds a module.
 5. The start of `loaderRange` and `fabricApiRange` is what the script found. Lower it if older ones work
 6. Add the module to the tables in both `usage.md`
 
-- This works for `core/java21`. The modules of `core/java8` have a fixed last Minecraft. To split one, copy its directory and write the ranges by hand
+- The script only works for modules with `newestMinecraft`. The others have a fixed last Minecraft. To split one of them by hand
+  - Copy its directory, name it after the first Minecraft of the new jar, and write its `minecraftRange`, `loaderRange`, `version` and `changelog`
+  - End `minecraftRange` of the old module before that version, and `loaderRange` too if it has an end. Raise its `c`
 - If one jar can support the whole range after a change of the code, that is better. Fix it in the branch of the PR and raise `c`
-- To look for new versions and to change the files locally (Python 3.12 or later):
+- To look for new versions and to change the files locally (Python 3.12 or later, and for `detect.py` a `gh` that is logged in):
 
 ```
 ./scripts/minecraft/detect.py
@@ -215,6 +218,7 @@ mise run build Forge:26.4
 | Everything else (`.github/`, `scripts/`, `docs/`, `*.md`, `renovate.json`, `mise.toml`) | `main` | A maintainer |
 
 - `gh pr create` goes to `main` unless you add `--base dev`
+  - If you change the target of a PR, close it and open it again. The change alone does not run CI, and the old result stays
 - Write `Closes #<number>` into the PR to `main`, because a merge into `dev` closes no issue. The PR from `dev` to `main` lists them all
 - Never delete `dev`, and do not squash the PR from `dev` to `main`
 - Every push to `main` is merged into `dev` by Release. If that fails
@@ -259,7 +263,7 @@ mise run build Forge:26.4
 
 - To publish a change, raise the version and the changelog of the jars (`mise run raise`), and merge `dev` into `main`. There is nothing else to do
 - `release.yml` runs for each push to `main`. It builds and checks all jars. If all passed, it uploads those whose version was raised
-  - Jars that an earlier failed run did not get to are included
+  - It includes the jars of earlier runs that failed before the job "Plan the uploads". After a failed upload, no later run takes over the jars (see [If an upload fails](#if-an-upload-fails))
   - Before the first upload, it checks that CurseForge accepts the token and knows every version and loader. If anything is wrong, nothing is sent
 - A file gets all Minecraft releases of its range up to the newest checked one, its loader, and `Server`. Fabric jars require Fabric API
   - `Forge/1.19.1` gets no NeoForge tag, although it also runs on NeoForge for 1.20.1. So the description of the project has to say that
@@ -295,7 +299,7 @@ CurseForge does not list the files of a project to the uploads, so the branch `c
 
 | File | Content of an entry, which has the name of the module directory |
 | --- | --- |
-| `uploads.json` | The last version that was sent: `version`, `sent` (the time), and `file` (its ID) as soon as CurseForge confirmed it. `before` is the entry before it |
+| `uploads.json` | The last version that was sent. Until CurseForge has confirmed it: `version`, `sent` (the time) and `before` (the entry before it). After that: `version` and `file` (its ID) |
 | `files.json` | The file of a jar with an open range: `version`, `file`, `minecraft` (the versions it is marked with) and `commit` (what it was built from) |
 
 ### Adding Minecraft versions to a published file
@@ -351,7 +355,7 @@ CurseForge does not list the files of a project to the uploads, so the branch `c
   - Their provider uses the config definition of the loader (`ForgeConfigSpec`, `ModConfigSpec`)
   - A correction removes unknown items and the comments of the user. The file from before stays as `.bak`, with the names that these loaders use
   - Forge, and NeoForge before 1.21.11: the file is read only at the start and by commands, and is not registered with the loader. The loader would read and write it again after each edit and at the stop, and a server that is joined could change its values
-  - NeoForge from 1.21.11: it is registered with the type `STARTUP`. Do not use the types for servers (`SERVER`, from 26.3 also `SYNCED`), because they send the values to the players
+  - NeoForge from 1.21.11: it is registered with the type `STARTUP`. Do not use the type for servers (`SERVER`, from 26.3 `SYNCED`), because it sends the values to the players
     - The mod corrects and writes the file before it registers it, because NeoForge would replace the file. For the same reason, NeoForge does not get to correct a file that cannot be read or that is edited while the server runs
     - It makes the `.bak` itself, because that of NeoForge is private and does nothing if the mod corrects first
 - Write into the existing file instead of replacing it, so that its permissions stay
